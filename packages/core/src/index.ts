@@ -358,6 +358,22 @@ export type {
   PayrollMetadataSerializationErrorCode,
 } from "./payroll/metadataSerialization";
 
+// ── Payroll Policy Revision Comparison ──────────────────────────────────────
+export type {
+  PayrollPolicyRevisionField,
+  PayrollPolicyFieldChange,
+  PayrollPolicyRecipientChange,
+  PayrollPolicyRevisionComparisonInput,
+  PayrollPolicyRevisionComparisonResult,
+  PayrollPolicyRevisionComparisonIssue,
+} from "./policy/revisionComparison";
+export {
+  PayrollPolicyRevisionComparisonError,
+  validatePayrollPolicyRevisionComparisonInput,
+  assertPayrollPolicyRevisionComparisonInput,
+  comparePayrollPolicyRevisions,
+} from "./policy/revisionComparison";
+
 // ── Payroll Approval Invalidation (#920, #921, #922, #923) ──────────────────
 export * from "./payroll/approvalInvalidation";
 export * from "./payroll/approvalInvalidationState";
