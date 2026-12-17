@@ -20,10 +20,13 @@ role expires at a given moment, any delegation it created must expire no later.
 | `parentRoleExpiresAt <= now` | Rejected with `PARENT_ROLE_EXPIRED`. The delegating role has already expired. |
 | `effectiveUntil <= now` | Rejected with `INVALID_DATE_RANGE` (`field: "effectiveUntil"`). The delegation window has already closed. |
 
-Expiry boundaries are exclusive: at `now === effectiveUntil` the delegation is
-already expired, matching `isDelegatedApproverActive`. The same checks run for
-`assignDelegatedApprover` in `DelegatedApproverClient`, before any transaction
-is built, so an expired request never reaches the network.
+Expiry boundaries are exclusive: at `now === effectiveUntil` or
+`now === parentRoleExpiresAt` the delegation is already expired. The effective
+expiry is `min(effectiveUntil, parentRoleExpiresAt)` and is shared by
+`isDelegatedApproverActive`, `getDelegatedApproverExpiryState`, and
+`formatDelegatedApproverExpiry`. The same checks run for `assignDelegatedApprover`
+in `DelegatedApproverClient`, before any transaction is built, so an expired
+request never reaches the network.
 
 The rejection context contains only the timestamps involved:
 

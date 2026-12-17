@@ -116,6 +116,20 @@ describe("delegated approver expiry validation", () => {
       expect(() => assertValidDelegatedApproverAssignment(input)).not.toThrow();
     });
 
+    it("rejects a window that starts at the parent role expiry", () => {
+      const input = request({
+        effectiveFrom: NOW + 1000,
+        effectiveUntil: NOW + HOUR_MS,
+        parentRoleExpiresAt: NOW + 1000,
+      });
+      const error = captureError(() => assertValidDelegatedApproverAssignment(input));
+
+      expect(error.code).toBe(
+        DelegatedApproverAssignmentErrorCode.DELEGATION_EXCEEDS_PARENT_ROLE_EXPIRY
+      );
+      expect(error.context).toMatchObject({ field: "effectiveFrom" });
+    });
+
     it("still rejects a window that outlives a live parent role", () => {
       const input = request({ effectiveUntil: NOW + HOUR_MS, parentRoleExpiresAt: NOW + 1000 });
       const error = captureError(() => assertValidDelegatedApproverAssignment(input));
