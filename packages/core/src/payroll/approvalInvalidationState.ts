@@ -42,9 +42,10 @@ export const ALLOWED_APPROVAL_STATE_TRANSITIONS: Readonly<
   Record<ApprovalRecordStatus, readonly ApprovalRecordStatus[]>
 > = Object.freeze({
   draft: ["pending", "invalidated", "superseded"],
-  pending: ["approved", "rejected", "invalidated", "superseded"],
-  approved: ["invalidated", "superseded", "executed"],
-  invalidated: ["pending", "superseded"], // Re-opening or superseding invalidated approvals
+  // `draft` from pending/approved/invalidated: reset after a draft revision (#836)
+  pending: ["approved", "rejected", "invalidated", "superseded", "draft"],
+  approved: ["invalidated", "superseded", "executed", "draft"],
+  invalidated: ["pending", "superseded", "draft"], // Re-opening, superseding or resetting invalidated approvals
   rejected: ["superseded", "draft"],
   executed: [], // Terminal: immutable on-chain finality
   superseded: [], // Terminal: replaced by subsequent revision
@@ -361,6 +362,149 @@ export function invalidateApprovalStateForRevision(
   };
 }
 
+// ── Reset approval state after a draft revision (#836) ─────────────────────
+
+/**
+ * Options for {@link resetApprovalStateForRevision}.
+ */
+export interface ResetApprovalStateForRevisionOptions {
+  /** Optimistic-concurrency guard: must equal the stored record's `version`. */
+  readonly expectedVersion?: number;
+  /** Actor recorded as having triggered the reset (defaults to "system"). */
+  readonly invalidatedBy?: string;
+  /** Reference time in epoch ms (defaults to `Date.now()`). */
+  readonly now?: number;
+}
+
+/**
+ * Result of {@link resetApprovalStateForRevision}.
+ */
+export interface ApprovalStateResetResult {
+  readonly previousState: PayrollApprovalStateRecord;
+  readonly nextState: PayrollApprovalStateRecord;
+  /** Number of approvals that were discarded by the reset (counts only, never identities). */
+  readonly clearedApprovalsCount: number;
+  /** Whether the previous state carried approval progress (pending/approved/invalidated). */
+  readonly invalidatedPriorApproval: boolean;
+}
+
+/**
+ * Resets approval state after a draft revision (#836).
+ *
+ * When a draft's content changes, approvals gathered for the previous body
+ * must not carry over. Unlike {@link invalidateApprovalStateForRevision},
+ * which only marks the old approvals `invalidated`, this returns the record to
+ * a fresh `draft` state for the new revision so a new approval cycle starts
+ * from zero:
+ *
+ * - `status` → `draft`, `approvalCount` → 0, `revision` → `newRevision`.
+ * - The previous approval window (`expiresAtMs`) is cleared: it belonged to
+ *   approvals that no longer exist.
+ * - `requiredApprovalsCount` is preserved — the quorum policy did not change.
+ * - When the previous state carried approval progress, the invalidation is
+ *   recorded (`APPROVAL_INVALIDATED_MODIFICATION`, `changedFields: ["revision"]`)
+ *   so audit trails show why approvals were dropped.
+ * - Works from `invalidated` too, so a draft revised twice is re-pinned to the
+ *   latest revision instead of staying on the first revised one.
+ *
+ * Returns `undefined` when `newRevision` equals the stored revision (nothing
+ * changed, nothing to reset).
+ *
+ * Privacy: only counts, revision numbers and field *names* are recorded; no
+ * employee identifiers, salary amounts or addresses ever enter the record.
+ *
+ * @throws {ApprovalInvalidationError}
+ *  - `APPROVAL_INVALIDATED_MALFORMED` if `newRevision` is not a positive safe
+ *    integer or is lower than the stored revision.
+ *  - `APPROVAL_INVALIDATED_MODIFICATION` on an `expectedVersion` conflict.
+ *  - when the state is terminal (`executed` or `superseded`).
+ */
+export function resetApprovalStateForRevision(
+  state: PayrollApprovalStateRecord,
+  newRevision: number,
+  options: ResetApprovalStateForRevisionOptions = {}
+): ApprovalStateResetResult | undefined {
+  if (!state) {
+    throw new ApprovalInvalidationError(
+      "Current approval state record is required for an approval reset.",
+      ApprovalInvalidationErrorCode.APPROVAL_INVALIDATED_MALFORMED
+    );
+  }
+
+  if (!Number.isSafeInteger(newRevision) || newRevision < 1) {
+    throw new ApprovalInvalidationError(
+      "Draft revision must be a positive integer.",
+      ApprovalInvalidationErrorCode.APPROVAL_INVALIDATED_MALFORMED,
+      { draftId: state.draftId, revision: state.revision }
+    );
+  }
+
+  if (newRevision < state.revision) {
+    throw new ApprovalInvalidationError(
+      "Draft revision cannot move backwards. Re-read the draft and retry with its current revision.",
+      ApprovalInvalidationErrorCode.APPROVAL_INVALIDATED_MALFORMED,
+      { draftId: state.draftId, revision: state.revision }
+    );
+  }
+
+  if (
+    options.expectedVersion !== undefined &&
+    options.expectedVersion !== state.version
+  ) {
+    throw new ApprovalInvalidationError(
+      "Concurrent modification detected. The approval state has changed since it was read.",
+      ApprovalInvalidationErrorCode.APPROVAL_INVALIDATED_MODIFICATION,
+      {
+        draftId: state.draftId,
+        expectedVersion: options.expectedVersion,
+        currentVersion: state.version,
+      }
+    );
+  }
+
+  // Terminal states can never be reset.
+  assertCanInvalidateApprovalState(state);
+
+  if (newRevision === state.revision) {
+    return undefined;
+  }
+
+  const invalidatedPriorApproval =
+    state.status === "pending" ||
+    state.status === "approved" ||
+    state.status === "invalidated" ||
+    state.approvalCount > 0;
+
+  const code = ApprovalInvalidationErrorCode.APPROVAL_INVALIDATED_MODIFICATION;
+  const nextUnfrozen = {
+    draftId: state.draftId,
+    revision: newRevision,
+    version: state.version + 1,
+    status: "draft" as const,
+    approvalCount: 0,
+    requiredApprovalsCount: state.requiredApprovalsCount,
+    isSuperseded: false,
+    expiresAtMs: null,
+    invalidatedAtMs: invalidatedPriorApproval ? options.now ?? Date.now() : null,
+    invalidationReason: invalidatedPriorApproval ? APPROVAL_INVALIDATION_ERROR_MESSAGES[code] : null,
+    invalidationCode: invalidatedPriorApproval ? code : null,
+    invalidatedBy: invalidatedPriorApproval ? options.invalidatedBy?.trim() || "system" : null,
+    changedFields: Object.freeze(invalidatedPriorApproval ? ["revision"] : []) as readonly string[],
+  };
+
+  const nextState: PayrollApprovalStateRecord = Object.freeze({
+    ...nextUnfrozen,
+    stateHash: computeApprovalStateHash(nextUnfrozen),
+  });
+
+  return {
+    previousState: state,
+    nextState,
+    clearedApprovalsCount: state.approvalCount,
+    invalidatedPriorApproval,
+  };
+}
+
 /**
  * State manager for tracking and hardening payroll approval states across operations.
  */
@@ -422,6 +566,27 @@ export class ApprovalInvalidationStateManager {
     if (!current) return undefined;
 
     const result = invalidateApprovalStateForRevision(current, currentDraftRevision, options);
+    if (!result) return undefined;
+
+    this.records.set(draftId, result.nextState);
+    return result;
+  }
+
+  /**
+   * Call this after a draft revision is saved to reset its approval state to
+   * a fresh `draft` for `newRevision` (see {@link resetApprovalStateForRevision}).
+   * Returns `undefined` with no store mutation when the draft has no
+   * registered state or the revision did not change. #836
+   */
+  public resetForRevision(
+    draftId: string,
+    newRevision: number,
+    options: ResetApprovalStateForRevisionOptions = {}
+  ): ApprovalStateResetResult | undefined {
+    const current = this.records.get(draftId);
+    if (!current) return undefined;
+
+    const result = resetApprovalStateForRevision(current, newRevision, options);
     if (!result) return undefined;
 
     this.records.set(draftId, result.nextState);
