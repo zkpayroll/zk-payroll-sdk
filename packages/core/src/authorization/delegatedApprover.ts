@@ -307,6 +307,17 @@ export function assertValidDelegatedApproverAssignment(
         { field: "parentRoleExpiresAt", parentRoleExpiresAt: request.parentRoleExpiresAt }
       );
     }
+    if (request.effectiveFrom >= request.parentRoleExpiresAt) {
+      throw new DelegatedApproverAssignmentError(
+        "effectiveFrom must be before the parent role's expiry.",
+        DelegatedApproverAssignmentErrorCode.DELEGATION_EXCEEDS_PARENT_ROLE_EXPIRY,
+        {
+          field: "effectiveFrom",
+          effectiveFrom: request.effectiveFrom,
+          parentRoleExpiresAt: request.parentRoleExpiresAt,
+        }
+      );
+    }
     if (request.effectiveUntil > request.parentRoleExpiresAt) {
       throw new DelegatedApproverAssignmentError(
         "effectiveUntil cannot be later than the parent role's expiry.",
@@ -385,11 +396,20 @@ export function tryValidateDelegatedApproverAssignment(
  * @param now        - Reference timestamp (defaults to Date.now()).
  * @returns True if the assignment is active at the given time.
  */
+export function getDelegatedApproverEffectiveExpiry(
+  assignment: Pick<DelegatedApproverAssignment, "effectiveUntil" | "parentRoleExpiresAt">
+): number {
+  return assignment.parentRoleExpiresAt === undefined
+    ? assignment.effectiveUntil
+    : Math.min(assignment.effectiveUntil, assignment.parentRoleExpiresAt);
+}
+
 export function isDelegatedApproverActive(
   assignment: DelegatedApproverAssignment,
   now: number = Date.now()
 ): boolean {
-  return assignment.effectiveFrom <= now && assignment.effectiveUntil > now;
+  const effectiveExpiry = getDelegatedApproverEffectiveExpiry(assignment);
+  return assignment.effectiveFrom <= now && effectiveExpiry > now;
 }
 
 /**
@@ -416,10 +436,11 @@ export function getDelegatedApproverExpiryState(
   if (now < assignment.effectiveFrom) {
     return "not_yet_active";
   }
-  if (now >= assignment.effectiveUntil) {
+  const effectiveExpiry = getDelegatedApproverEffectiveExpiry(assignment);
+  if (now >= effectiveExpiry) {
     return "expired";
   }
-  const remainingMs = assignment.effectiveUntil - now;
+  const remainingMs = effectiveExpiry - now;
   if (remainingMs <= expiringSoonThresholdMs) {
     return "expiring_soon";
   }
@@ -435,7 +456,7 @@ export function formatDelegatedApproverExpiry(
 
   switch (state) {
     case "active": {
-      const remainingMs = assignment.effectiveUntil - now;
+      const remainingMs = getDelegatedApproverEffectiveExpiry(assignment) - now;
       return {
         state,
         label: "Active",
@@ -445,7 +466,7 @@ export function formatDelegatedApproverExpiry(
       };
     }
     case "expiring_soon": {
-      const remainingMs = assignment.effectiveUntil - now;
+      const remainingMs = getDelegatedApproverEffectiveExpiry(assignment) - now;
       return {
         state,
         label: "Expiring Soon",

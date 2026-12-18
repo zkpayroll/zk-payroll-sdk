@@ -12,6 +12,7 @@ import {
   isDelegatedApproverActive,
   getDelegatedApproverExpiryState,
   formatDelegatedApproverExpiry,
+  getDelegatedApproverEffectiveExpiry,
 } from "../src/authorization/delegatedApprover";
 import { ContractExecutionError, ContractErrorCode } from "../src/errors";
 import { rpc, xdr, Keypair, Networks, Address } from "@stellar/stellar-sdk";
@@ -418,6 +419,32 @@ describe("Delegated Approver Expiry Helpers", () => {
     effectiveUntil: now + 7 * 86400000, // 7 days
     originalApproverRole: "payroll_admin" as const,
   };
+
+  describe("effective authority expiry", () => {
+    it("returns effectiveUntil when no parent expiry is present", () => {
+      expect(getDelegatedApproverEffectiveExpiry(assignment)).toBe(assignment.effectiveUntil);
+    });
+
+    it("returns the earlier parent role expiry", () => {
+      const assignmentWithParentExpiry = {
+        ...assignment,
+        parentRoleExpiresAt: now + 3600000,
+      };
+      expect(getDelegatedApproverEffectiveExpiry(assignmentWithParentExpiry)).toBe(now + 3600000);
+      expect(isDelegatedApproverActive(assignmentWithParentExpiry, now + 3600000)).toBe(false);
+      expect(getDelegatedApproverExpiryState(assignmentWithParentExpiry, now + 3600000)).toBe(
+        "expired"
+      );
+    });
+
+    it("returns active when now is one millisecond before parent expiry", () => {
+      const assignmentWithParentExpiry = {
+        ...assignment,
+        parentRoleExpiresAt: now + 3600000,
+      };
+      expect(isDelegatedApproverActive(assignmentWithParentExpiry, now + 3599999)).toBe(true);
+    });
+  });
 
   describe("isDelegatedApproverActive", () => {
     it("should return true when assignment is active", () => {
