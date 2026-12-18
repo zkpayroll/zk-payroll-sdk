@@ -41,3 +41,6 @@ export {
 export * from "./draftLockInspection";
 export * from "./draftComparisonSnapshot";
 export * from "./revisionLineage";
+export * from "./draftApprovalSnapshot";
+export * from "./approvalSnapshotFreshness";
+export * from "./approvalSnapshotFreshnessValidation";
