@@ -54,6 +54,19 @@ export {
   getSuggestedMessage,
   getErrorCodesByCategory,
 } from "./errors";
+export {
+  SalaryCommitmentError,
+  SalaryCommitmentErrorCode,
+  SALARY_COMMITMENT_ERROR_MESSAGES,
+  getSalaryCommitmentErrorMessage,
+  isRetryableSalaryCommitmentError,
+  isSalaryCommitmentError,
+  isSalaryCommitmentVersionError,
+  mapSalaryCommitmentError,
+  assertSalaryCommitmentRequestHasRequiredFields,
+  assertSalaryCommitmentHash,
+} from "./proofs/salaryCommitmentErrors";
+export type { SalaryCommitmentErrorCodeType } from "./proofs/salaryCommitmentErrors";
 export type {
   ErrorContext,
   ContractErrorCodeType,
