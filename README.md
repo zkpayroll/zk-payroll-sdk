@@ -357,6 +357,44 @@ if (!inspection.canLock) {
 }
 ```
 
+## Approval snapshot freshness checks
+
+Use approval snapshot freshness helpers to reject approval snapshots that are
+stale or expired before execution. Checks use explicit stale and maximum-age
+thresholds, a small clock-skew tolerance, and structured results that never
+expose draft entries, recipients, or salary amounts:
+
+```typescript
+import {
+  createApprovalSnapshot,
+  evaluateApprovalSnapshotFreshness,
+  validateApprovalSnapshotFreshness,
+  assertApprovalSnapshotFresh,
+} from "@zk-payroll/core";
+
+const snapshot = createApprovalSnapshot(draft, approver);
+const freshness = evaluateApprovalSnapshotFreshness(snapshot, {
+  maxAgeMs: 24 * 60 * 60 * 1000,
+  staleAfterMs: 60 * 60 * 1000,
+});
+
+if (freshness.status === "expired") {
+  // Re-approve the draft before execution.
+}
+
+const validation = validateApprovalSnapshotFreshness(snapshot);
+if (validation.isValid) {
+  assertApprovalSnapshotFresh(snapshot);
+}
+```
+
+`validateApprovalSnapshotFreshness()` accumulates every metadata and option
+issue, reports stale snapshots as warnings and expired snapshots as errors, and
+never echoes sensitive payroll data. `assertApprovalSnapshotFresh()` throws a
+privacy-safe `ApprovalSnapshotFreshnessError` when the snapshot is not fresh.
+See [Approval snapshot freshness checks](packages/core/docs/approval-snapshot-freshness.md)
+for statuses, defaults, boundaries, validation rules, and error codes.
+
 ## SDK Blocked Execution Diagnostics
 
 Pure, privacy-safe diagnostics engine for identifying, categorizing, and explaining why a payroll execution is blocked prior to on-chain submission (`#605`).
