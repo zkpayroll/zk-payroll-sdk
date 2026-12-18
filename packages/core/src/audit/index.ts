@@ -17,3 +17,4 @@ export * from "./grantExpiryValidation";
 export * from "./grantExpiryState";
 export * from "./auditExecutionState";
 export * from "./auditSessionPauseRefresh";
+export * from "./grantScopeValidation";
