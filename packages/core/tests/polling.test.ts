@@ -36,7 +36,7 @@ const NOT_FOUND_RESPONSE = {
 } as rpc.Api.GetMissingTransactionResponse;
 
 describe("pollTransaction", () => {
-  it("returns SUCCESS status on successful transaction", async () => {
+  it("treats RPC SUCCESS as terminal transaction finality", async () => {
     const server = createMockServer([SUCCESS_RESPONSE]);
 
     const result = await pollTransaction(server, "tx_hash_123", {
@@ -48,6 +48,7 @@ describe("pollTransaction", () => {
     if (result.status === "SUCCESS") {
       expect(result.ledger).toBe(12345);
     }
+    expect(server.getTransaction).toHaveBeenCalledTimes(1);
   });
 
   it("returns FAILED status on failed transaction", async () => {
@@ -90,6 +91,31 @@ describe("pollTransaction", () => {
     ).rejects.toMatchObject({
       code: ContractErrorCode.TRANSACTION_TIMEOUT,
     });
+
+    await expect(
+      pollTransaction(server, "sensitive_tx_hash", {
+        timeoutMs: 1,
+        intervalMs: 1,
+      })
+    ).rejects.toThrow("Transaction status polling timed out");
+    await expect(
+      pollTransaction(server, "sensitive_tx_hash", {
+        timeoutMs: 1,
+        intervalMs: 1,
+      })
+    ).rejects.not.toThrow("sensitive_tx_hash");
+  });
+
+  it.each([
+    [{ timeoutMs: 0 }, "timeoutMs"],
+    [{ timeoutMs: Number.POSITIVE_INFINITY }, "timeoutMs"],
+    [{ intervalMs: 0 }, "intervalMs"],
+    [{ intervalMs: Number.NaN }, "intervalMs"],
+  ])("rejects invalid polling bounds: %s", async (options, boundName) => {
+    const server = createMockServer([SUCCESS_RESPONSE]);
+
+    await expect(pollTransaction(server, "tx_hash", options)).rejects.toThrow(boundName);
+    expect(server.getTransaction).not.toHaveBeenCalled();
   });
 
   it("throws Error if cancelled via AbortSignal", async () => {
@@ -104,6 +130,7 @@ describe("pollTransaction", () => {
     controller.abort();
 
     await expect(promise).rejects.toThrow("cancelled");
+    await expect(promise).rejects.not.toThrow("tx_hash_cancel");
   });
 
   it("stops making requests after cancellation instead of continuing to poll", async () => {

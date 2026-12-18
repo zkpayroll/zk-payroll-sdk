@@ -304,6 +304,7 @@ export * from "./payroll/duplicatePayoutInstructionDetector";
 
 // ── Payroll Responsibility Delegation Audit (#708) ─────────────────────────
 export * from "./audit/responsibilityDelegationAudit";
+export * from "./audit/integrity-marker";
 
 // ── Payroll Period Reopening Restrictions (#707) ───────────────────────────
 export * from "./payroll/periodReopeningRestrictions";
@@ -408,7 +409,6 @@ export {
   validateCompanyActivationForSubmission,
   PayrollSubmissionCompanyNotActivatedError,
 } from "./payroll/companyActivationGuard";
-
 
 // ── Salary Commitment Schemes, Employer Role Refresh, & Auditor Period Reads (#850, #851, #853) ──
 export * from "./proofs/salaryCommitmentSchemeValidation";

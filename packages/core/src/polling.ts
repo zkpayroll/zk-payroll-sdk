@@ -65,11 +65,18 @@ export async function pollTransaction(
   const intervalMs = options.intervalMs ?? 2000;
   const signal = options.signal;
 
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new RangeError("pollTransaction requires a positive timeoutMs.");
+  }
+  if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
+    throw new RangeError("pollTransaction requires a positive intervalMs.");
+  }
+
   const startTime = Date.now();
 
   while (Date.now() - startTime < timeoutMs) {
     if (signal?.aborted) {
-      throw new Error(`Polling for transaction ${txHash} was cancelled.`);
+      throw new Error("Transaction polling was cancelled.");
     }
 
     const response = await server.getTransaction(txHash);
@@ -96,14 +103,14 @@ export async function pollTransaction(
       await sleep(intervalMs, signal);
     } catch (err: unknown) {
       if ((err as Error).message === "AbortError") {
-        throw new Error(`Polling for transaction ${txHash} was cancelled.`);
+        throw new Error("Transaction polling was cancelled.");
       }
       throw err;
     }
   }
 
   throw new ContractExecutionError(
-    `Transaction ${txHash} timed out after ${timeoutMs}ms`,
+    `Transaction status polling timed out after ${timeoutMs}ms.`,
     ContractErrorCode.TRANSACTION_TIMEOUT
   );
 }
