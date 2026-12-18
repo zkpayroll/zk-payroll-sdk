@@ -10,4 +10,13 @@
 export * from "./types";
 export * from "./errors";
 export * from "./validation";
-export { RunIdentifier, normalizeRunId } from "../core/run-identifier";
+export {
+  RunIdentifier,
+  normalizeRunId,
+  parseRunIdentifier,
+  deriveEmployerNamespace,
+  scopeRunIdToEmployer,
+  normalizeRunIdForEmployer,
+  isRunIdScopedToEmployer,
+} from "../core/run-identifier";
+export type { ParsedRunIdentifier } from "../core/run-identifier";
