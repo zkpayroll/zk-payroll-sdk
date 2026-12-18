@@ -26,3 +26,4 @@ export * from "./versionConflictResponse";
 export * from "./bulkEditConcurrencyControl";
 export * from "./beneficiaryChangeVerification";
 export * from "./commitmentReplacement";
+export * from "./commitmentRotation";
