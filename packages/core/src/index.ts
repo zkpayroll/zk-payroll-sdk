@@ -331,15 +331,22 @@ export * from "./treasury/liquidityForecastSafeguards";
 export * from "./audit/organizationConfigChangeLedger";
 // Interrupted Payroll Run Recovery Controls (#742)
 export * from "./payroll/runRecovery";
-// Payroll run status transition validation (#978)
+// Payroll run status transition validation (#978, #1095)
 export {
   PAYROLL_RUN_STATUS_TRANSITIONS,
   PayrollRunStatusTransitionError,
+  assertPayrollRunStatusHistory,
   assertPayrollRunStatusTransition,
   canTransitionPayrollRunStatus,
   getAllowedPayrollRunStatusTransitions,
+  validatePayrollRunStatusHistory,
+  validatePayrollRunStatusTransition,
 } from "./payroll/runStatus";
-export type { PayrollRunStatusTransitionErrorCode } from "./payroll/runStatus";
+export type {
+  PayrollRunStatusHistoryValidationResult,
+  PayrollRunStatusTransitionErrorCode,
+  PayrollRunStatusTransitionValidationResult,
+} from "./payroll/runStatus";
 // Deterministic payroll metadata serialization (#982)
 export {
   PayrollMetadataSerializationError,
