@@ -26,8 +26,13 @@ function validateEntry(entry: unknown, index: number): string[] {
     warnings.push(`Entry ${index}: missing or empty recipientId.`);
   }
 
-  const amount = BigInt(String(e.amount ?? "0"));
-  if (amount <= 0n) {
+  let hasPositiveAmount = false;
+  try {
+    hasPositiveAmount = BigInt(String(e.amount ?? "0")) > 0n;
+  } catch {
+    // Keep malformed amount text out of validation output.
+  }
+  if (!hasPositiveAmount) {
     warnings.push(`Entry ${index}: amount must be a positive value.`);
   }
 
@@ -55,6 +60,30 @@ export function exportDraft(draft: PayrollDraft): DraftExportResult {
   return { data, checksum: simpleChecksum(data) };
 }
 
+export type DraftExportIntegrityResult =
+  | { isValid: true }
+  | { isValid: false; code: "INVALID_DATA" | "INVALID_CHECKSUM" | "CHECKSUM_MISMATCH" };
+
+/**
+ * Validates that an exported draft string matches its checksum without parsing
+ * or exposing any of the draft contents.
+ */
+export function validateDraftExportIntegrity(
+  data: unknown,
+  expectedChecksum: unknown
+): DraftExportIntegrityResult {
+  if (typeof data !== "string" || data.trim() === "") {
+    return { isValid: false, code: "INVALID_DATA" };
+  }
+  if (typeof expectedChecksum !== "string" || !/^[0-9a-f]{8}$/i.test(expectedChecksum.trim())) {
+    return { isValid: false, code: "INVALID_CHECKSUM" };
+  }
+  if (simpleChecksum(data) !== expectedChecksum.trim().toLowerCase()) {
+    return { isValid: false, code: "CHECKSUM_MISMATCH" };
+  }
+  return { isValid: true };
+}
+
 /**
  * Deserializes and validates a previously exported draft string.
  *
@@ -69,6 +98,13 @@ export function exportDraft(draft: PayrollDraft): DraftExportResult {
 export function importDraft(raw: string, expectedChecksum?: string): DraftImportResult {
   if (!raw || raw.trim() === "") {
     throw new SerializationError("Draft data is empty.", "EMPTY_DRAFT_DATA");
+  }
+
+  if (expectedChecksum !== undefined) {
+    const integrity = validateDraftExportIntegrity(raw, expectedChecksum);
+    if (!integrity.isValid) {
+      throw new SerializationError("Draft checksum validation failed.", integrity.code);
+    }
   }
 
   let parsed: unknown;
@@ -90,13 +126,6 @@ export function importDraft(raw: string, expectedChecksum?: string): DraftImport
 
   if (!Array.isArray(obj.entries)) {
     throw new SerializationError("Draft is missing an entries array.", "MISSING_ENTRIES");
-  }
-
-  if (expectedChecksum !== undefined && simpleChecksum(raw) !== expectedChecksum) {
-    throw new SerializationError(
-      "Draft checksum mismatch — data may have been tampered with.",
-      "CHECKSUM_MISMATCH"
-    );
   }
 
   const warnings: string[] = [];
