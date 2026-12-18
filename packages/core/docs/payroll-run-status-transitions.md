@@ -21,8 +21,11 @@ Terminal statuses are the same set reported by `isTerminalPayrollRunStatus`.
 
 ```ts
 import {
+  assertPayrollRunStatusHistory,
   assertPayrollRunStatusTransition,
   canTransitionPayrollRunStatus,
+  validatePayrollRunStatusHistory,
+  validatePayrollRunStatusTransition,
   PayrollRunStatusTransitionError,
 } from "@zk-payroll/core";
 
@@ -48,6 +51,15 @@ try {
   - `MISSING_STATUS`: a status was empty or not a string.
   - `UNKNOWN_STATUS`: a status is not a run status this SDK version knows.
   - `INVALID_TRANSITION`: both statuses are valid but the move is not allowed.
+- `validatePayrollRunStatusTransition(from, to)` returns a discriminated result
+  (`{ ok: true, from, to }` or `{ ok: false, code, message }`) and never throws.
+- `assertPayrollRunStatusHistory(history)` validates an ordered status history.
+  The history must be a non-empty array that starts in `draft`, and every
+  adjacent pair must be allowed. It returns the final status. Invalid input
+  throws `PayrollRunStatusTransitionError` with `EMPTY_HISTORY`,
+  `INVALID_INITIAL_STATUS`, `MISSING_STATUS`, `UNKNOWN_STATUS`, or
+  `INVALID_TRANSITION`. `validatePayrollRunStatusHistory(history)` returns the
+  same result as a discriminated object and never throws.
 - `getAllowedPayrollRunStatusTransitions(status)` returns the table row for a status.
 - `PAYROLL_RUN_STATUS_TRANSITIONS` is the table itself, typed as a read-only
   record. Treat it as read-only; it is not frozen at runtime.
