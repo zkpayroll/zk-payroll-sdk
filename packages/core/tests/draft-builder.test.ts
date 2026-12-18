@@ -4,6 +4,7 @@ import {
   DraftValidationFailedError,
   exportDraft,
   importDraft,
+  validateDraftExportIntegrity,
 } from "../src/draft";
 
 type NativeEntryOverrides = Partial<{
@@ -288,6 +289,7 @@ describe("DraftBuilder (issue #64 — review-before-submit builders)", () => {
 
       // Exported drafts use the existing serializer checksum.
       const { data, checksum } = exportDraft(original);
+      expect(validateDraftExportIntegrity(data, checksum)).toEqual({ isValid: true });
       const { draft, warnings } = importDraft(data, checksum);
 
       expect(warnings).toEqual([]);
@@ -300,6 +302,42 @@ describe("DraftBuilder (issue #64 — review-before-submit builders)", () => {
 
       expect(edited.entries.map((e) => e.recipientId)).toEqual(["GA2"]);
       expect(edited.entries[0].note).toBeUndefined();
+    });
+
+    it("rejects tampered exports without returning draft contents", () => {
+      const original = new DraftBuilder(undefined, "Private payroll")
+        .add(nativeEntry({ recipientId: "GPRIVATE", amount: "1000", asset: "native" }))
+        .build();
+      const { data, checksum } = exportDraft(original);
+      const tampered = data.replace("1000", "1001");
+
+      expect(validateDraftExportIntegrity(tampered, checksum)).toEqual({
+        isValid: false,
+        code: "CHECKSUM_MISMATCH",
+      });
+      expect(() => importDraft(tampered, checksum)).toThrow("Draft checksum validation failed.");
+    });
+
+    it("safely warns about malformed imported amounts", () => {
+      const raw = JSON.stringify({
+        version: 1,
+        entries: [{ recipientId: "GPRIVATE", amount: "salary-secret", asset: "native" }],
+      });
+
+      const { warnings } = importDraft(raw);
+      expect(warnings).toEqual(["Entry 0: amount must be a positive value."]);
+      expect(warnings.join(" ")).not.toContain("salary-secret");
+    });
+
+    it("rejects invalid export data and checksum shapes", () => {
+      expect(validateDraftExportIntegrity("  ", "00000000")).toEqual({
+        isValid: false,
+        code: "INVALID_DATA",
+      });
+      expect(validateDraftExportIntegrity("{}", "not-a-checksum")).toEqual({
+        isValid: false,
+        code: "INVALID_CHECKSUM",
+      });
     });
 
     it("imported drafts with serializer warnings still report isValid when structurally sound", () => {

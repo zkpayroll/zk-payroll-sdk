@@ -1,4 +1,10 @@
-export { createDraft, exportDraft, importDraft } from "./DraftSerializer";
+export {
+  createDraft,
+  exportDraft,
+  importDraft,
+  validateDraftExportIntegrity,
+} from "./DraftSerializer";
+export type { DraftExportIntegrityResult } from "./DraftSerializer";
 export { DraftBuilder } from "./DraftBuilder";
 export { DraftValidationFailedError } from "./DraftValidationFailedError";
 export { EncryptedDraftSerializer } from "./EncryptedDraftSerializer";
