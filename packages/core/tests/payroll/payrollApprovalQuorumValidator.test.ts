@@ -134,3 +134,77 @@ describe("PayrollApprovalQuorumValidator (#691)", () => {
     });
   });
 });
+
+describe("PayrollApprovalQuorumValidator input validation (#1083)", () => {
+  const alice: PayrollApproverRecord = { approverId: "alice", role: "admin", approvedAt: 0 };
+  const bob: PayrollApproverRecord = { approverId: "bob", role: "admin", approvedAt: 0 };
+
+  it.each([NaN, Infinity, 1.5, -1, "2" as unknown as number])(
+    "rejects requiredQuorum %p",
+    (requiredQuorum) => {
+      expect(() => validatePayrollApprovalQuorum([alice], { requiredQuorum })).toThrow(TypeError);
+    }
+  );
+
+  it.each([-1, 101, NaN])("rejects minQuorumPercentage %p", (minQuorumPercentage) => {
+    expect(() =>
+      validatePayrollApprovalQuorum([alice], { requiredQuorum: 1, minQuorumPercentage })
+    ).toThrow(/minQuorumPercentage/);
+  });
+
+  it("accepts the 0 and 100 percentage boundaries", () => {
+    const authorizedApprovers = ["alice", "bob"];
+    expect(
+      validatePayrollApprovalQuorum([alice], {
+        requiredQuorum: 1,
+        authorizedApprovers,
+        minQuorumPercentage: 0,
+      }).quorumMet
+    ).toBe(true);
+    const full = validatePayrollApprovalQuorum([alice, bob], {
+      requiredQuorum: 1,
+      authorizedApprovers,
+      minQuorumPercentage: 100,
+    });
+    expect(full.requiredQuorum).toBe(2);
+    expect(full.quorumMet).toBe(true);
+  });
+
+  it("rejects a quorum the authorized approvers can never reach, without leaking IDs", () => {
+    const config: QuorumConfig = {
+      requiredQuorum: 3,
+      authorizedApprovers: ["alice", "ALICE ", "bob"],
+    };
+    expect(() => validatePayrollApprovalQuorum([alice, bob], config)).toThrow(
+      "QuorumConfig requiredQuorum 3 exceeds the 2 distinct authorized approvers"
+    );
+    expect(() =>
+      validatePayrollApprovalQuorum([alice], { requiredQuorum: 1, authorizedApprovers: [] })
+    ).toThrow(TypeError);
+    expect(() =>
+      validatePayrollApprovalQuorum([alice], {
+        requiredQuorum: 1,
+        authorizedApprovers: ["alice", " "],
+      })
+    ).toThrow(/non-empty strings/);
+  });
+
+  it("requires initiatorId when self-approval is disallowed", () => {
+    expect(() =>
+      validatePayrollApprovalQuorum([alice], { requiredQuorum: 1, allowSelfApproval: false })
+    ).toThrow(/initiatorId/);
+  });
+
+  it("does not count an approval with no role when allowedRoles is set", () => {
+    const noRole: PayrollApproverRecord = { approverId: "carol", approvedAt: 0 };
+    const result = validatePayrollApprovalQuorum([alice, noRole], {
+      requiredQuorum: 2,
+      allowedRoles: ["admin"],
+    });
+    expect(result.quorumMet).toBe(false);
+    expect(result.validApprovalCount).toBe(1);
+    expect(result.invalidApprovals).toEqual([
+      { approverId: "carol", reason: "Approver role is required" },
+    ]);
+  });
+});

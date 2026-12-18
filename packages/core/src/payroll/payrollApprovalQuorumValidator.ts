@@ -57,7 +57,47 @@ export class PayrollApprovalQuorumError extends Error {
 }
 
 /**
+ * Rejects quorum configs that would otherwise fail silently (#1083): a NaN,
+ * fractional or infinite quorum, an out-of-range percentage, a quorum the
+ * authorized approvers can never reach, or a self-approval ban with no
+ * initiator to apply it to. Messages carry counts only, never approver IDs.
+ */
+function assertValidQuorumConfig(config: QuorumConfig): void {
+  if (!config || !Number.isInteger(config.requiredQuorum) || config.requiredQuorum <= 0) {
+    throw new TypeError("QuorumConfig requires a positive integer requiredQuorum");
+  }
+  const pct = config.minQuorumPercentage;
+  if (
+    pct !== undefined &&
+    (typeof pct !== "number" || !Number.isFinite(pct) || pct < 0 || pct > 100)
+  ) {
+    throw new TypeError("QuorumConfig minQuorumPercentage must be a number from 0 to 100");
+  }
+  if (config.authorizedApprovers !== undefined) {
+    if (
+      !Array.isArray(config.authorizedApprovers) ||
+      config.authorizedApprovers.some((id) => typeof id !== "string" || id.trim().length === 0)
+    ) {
+      throw new TypeError("QuorumConfig authorizedApprovers must be non-empty strings");
+    }
+    const distinct = new Set(config.authorizedApprovers.map((id) => id.trim().toLowerCase())).size;
+    if (config.requiredQuorum > distinct) {
+      throw new TypeError(
+        `QuorumConfig requiredQuorum ${config.requiredQuorum} exceeds the ${distinct} distinct authorized approvers`
+      );
+    }
+  }
+  if (
+    config.allowSelfApproval === false &&
+    (typeof config.initiatorId !== "string" || config.initiatorId.trim().length === 0)
+  ) {
+    throw new TypeError("QuorumConfig initiatorId is required when allowSelfApproval is false");
+  }
+}
+
+/**
  * Validates whether an approval set meets the configured quorum requirements.
+ * Throws TypeError for an invalid config (see assertValidQuorumConfig).
  */
 export function validatePayrollApprovalQuorum(
   approvals: PayrollApproverRecord[],
@@ -66,9 +106,7 @@ export function validatePayrollApprovalQuorum(
   if (!Array.isArray(approvals)) {
     throw new TypeError("Approvals must be an array");
   }
-  if (!config || typeof config.requiredQuorum !== "number" || config.requiredQuorum <= 0) {
-    throw new TypeError("QuorumConfig requires a positive integer requiredQuorum");
-  }
+  assertValidQuorumConfig(config);
 
   const authorizedSet = config.authorizedApprovers
     ? new Set(config.authorizedApprovers.map((id) => id.trim().toLowerCase()))
@@ -117,7 +155,15 @@ export function validatePayrollApprovalQuorum(
     }
 
     // Check allowed roles
-    if (allowedRolesSet && approval.role) {
+    // A missing role must not slip past a role restriction.
+    if (allowedRolesSet) {
+      if (typeof approval.role !== "string" || approval.role.trim().length === 0) {
+        invalidApprovals.push({
+          approverId: approval.approverId,
+          reason: "Approver role is required",
+        });
+        continue;
+      }
       if (!allowedRolesSet.has(approval.role.trim().toLowerCase())) {
         invalidApprovals.push({
           approverId: approval.approverId,
