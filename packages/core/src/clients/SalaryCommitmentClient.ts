@@ -28,6 +28,11 @@ import {
   BatchCommitItem,
   ProofStruct,
 } from "./types";
+import {
+  assertSalaryCommitmentHash,
+  assertSalaryCommitmentRequestHasRequiredFields,
+  mapSalaryCommitmentError,
+} from "../proofs/salaryCommitmentErrors";
 
 export class SalaryCommitmentClient extends BaseContractWrapper {
   private readonly networkPassphrase: string;
@@ -38,14 +43,20 @@ export class SalaryCommitmentClient extends BaseContractWrapper {
   }
 
   async commit(request: CommitRequest, signer: Keypair, network?: string): Promise<void> {
-    const args: xdr.ScVal[] = [
-      new Address(request.employer).toScVal(),
-      new Address(request.employee).toScVal(),
-      toBytesScVal(request.commitmentHash),
-      nativeToScVal(request.cycleId, { type: "u64" }),
-    ];
+    try {
+      assertSalaryCommitmentRequestHasRequiredFields(request);
+      const commitmentHash = assertSalaryCommitmentHash(request.commitmentHash);
+      const args: xdr.ScVal[] = [
+        new Address(request.employer).toScVal(),
+        new Address(request.employee).toScVal(),
+        toBytesScVal(commitmentHash),
+        nativeToScVal(request.cycleId, { type: "u64" }),
+      ];
 
-    await this.invoke("commit", args, signer, network ?? this.networkPassphrase);
+      await this.invoke("commit", args, signer, network ?? this.networkPassphrase);
+    } catch (error) {
+      throw mapSalaryCommitmentError(error, { operation: "commit" });
+    }
   }
 
   async getCommitment(
@@ -55,19 +66,23 @@ export class SalaryCommitmentClient extends BaseContractWrapper {
     signer: Keypair,
     network?: string
   ): Promise<CommitmentEntry> {
-    const args: xdr.ScVal[] = [
-      new Address(employer).toScVal(),
-      new Address(employee).toScVal(),
-      nativeToScVal(cycleId, { type: "u64" }),
-    ];
+    try {
+      const args: xdr.ScVal[] = [
+        new Address(employer).toScVal(),
+        new Address(employee).toScVal(),
+        nativeToScVal(cycleId, { type: "u64" }),
+      ];
 
-    const result = await this.invoke(
-      "get_commitment",
-      args,
-      signer,
-      network ?? this.networkPassphrase
-    );
-    return this.decodeCommitmentEntry(result);
+      const result = await this.invoke(
+        "get_commitment",
+        args,
+        signer,
+        network ?? this.networkPassphrase
+      );
+      return this.decodeCommitmentEntry(result);
+    } catch (error) {
+      throw mapSalaryCommitmentError(error, { operation: "get_commitment" });
+    }
   }
 
   async batchCommit(
@@ -76,28 +91,33 @@ export class SalaryCommitmentClient extends BaseContractWrapper {
     signer: Keypair,
     network?: string
   ): Promise<void> {
-    const commitVec = xdr.ScVal.scvVec(
-      commitments.map((item) =>
-        xdr.ScVal.scvMap([
-          new xdr.ScMapEntry({
-            key: nativeToScVal("employee", { type: "symbol" }),
-            val: new Address(item.employee).toScVal(),
-          }),
-          new xdr.ScMapEntry({
-            key: nativeToScVal("commitment_hash", { type: "symbol" }),
-            val: toBytesScVal(item.commitmentHash),
-          }),
-          new xdr.ScMapEntry({
-            key: nativeToScVal("cycle_id", { type: "symbol" }),
-            val: nativeToScVal(item.cycleId, { type: "u64" }),
-          }),
-        ])
-      )
-    );
+    try {
+      const commitVec = xdr.ScVal.scvVec(
+        commitments.map((item) => {
+          const commitmentHash = assertSalaryCommitmentHash(item.commitmentHash);
+          return xdr.ScVal.scvMap([
+            new xdr.ScMapEntry({
+              key: nativeToScVal("employee", { type: "symbol" }),
+              val: new Address(item.employee).toScVal(),
+            }),
+            new xdr.ScMapEntry({
+              key: nativeToScVal("commitment_hash", { type: "symbol" }),
+              val: toBytesScVal(commitmentHash),
+            }),
+            new xdr.ScMapEntry({
+              key: nativeToScVal("cycle_id", { type: "symbol" }),
+              val: nativeToScVal(item.cycleId, { type: "u64" }),
+            }),
+          ]);
+        })
+      );
 
-    const args: xdr.ScVal[] = [new Address(employer).toScVal(), commitVec];
+      const args: xdr.ScVal[] = [new Address(employer).toScVal(), commitVec];
 
-    await this.invoke("batch_commit", args, signer, network ?? this.networkPassphrase);
+      await this.invoke("batch_commit", args, signer, network ?? this.networkPassphrase);
+    } catch (error) {
+      throw mapSalaryCommitmentError(error, { operation: "batch_commit" });
+    }
   }
 
   async verifyCommitment(
@@ -108,20 +128,24 @@ export class SalaryCommitmentClient extends BaseContractWrapper {
     signer: Keypair,
     network?: string
   ): Promise<boolean> {
-    const args: xdr.ScVal[] = [
-      new Address(employer).toScVal(),
-      new Address(employee).toScVal(),
-      nativeToScVal(cycleId, { type: "u64" }),
-      this.encodeProofStruct(proof),
-    ];
+    try {
+      const args: xdr.ScVal[] = [
+        new Address(employer).toScVal(),
+        new Address(employee).toScVal(),
+        nativeToScVal(cycleId, { type: "u64" }),
+        this.encodeProofStruct(proof),
+      ];
 
-    const result = await this.invoke(
-      "verify_commitment",
-      args,
-      signer,
-      network ?? this.networkPassphrase
-    );
-    return result.b() === true;
+      const result = await this.invoke(
+        "verify_commitment",
+        args,
+        signer,
+        network ?? this.networkPassphrase
+      );
+      return result.b() === true;
+    } catch (error) {
+      throw mapSalaryCommitmentError(error, { operation: "verify_commitment" });
+    }
   }
 
   async revealSalary(
@@ -132,14 +156,18 @@ export class SalaryCommitmentClient extends BaseContractWrapper {
     signer: Keypair,
     network?: string
   ): Promise<void> {
-    const args: xdr.ScVal[] = [
-      new Address(employer).toScVal(),
-      new Address(employee).toScVal(),
-      nativeToScVal(cycleId, { type: "u64" }),
-      nativeToScVal(actualAmount, { type: "i128" }),
-    ];
+    try {
+      const args: xdr.ScVal[] = [
+        new Address(employer).toScVal(),
+        new Address(employee).toScVal(),
+        nativeToScVal(cycleId, { type: "u64" }),
+        nativeToScVal(actualAmount, { type: "i128" }),
+      ];
 
-    await this.invoke("reveal_salary", args, signer, network ?? this.networkPassphrase);
+      await this.invoke("reveal_salary", args, signer, network ?? this.networkPassphrase);
+    } catch (error) {
+      throw mapSalaryCommitmentError(error, { operation: "reveal_salary" });
+    }
   }
 
   async getCommitmentCount(
@@ -148,15 +176,19 @@ export class SalaryCommitmentClient extends BaseContractWrapper {
     signer: Keypair,
     network?: string
   ): Promise<number> {
-    const args: xdr.ScVal[] = [new Address(employer).toScVal(), new Address(employee).toScVal()];
+    try {
+      const args: xdr.ScVal[] = [new Address(employer).toScVal(), new Address(employee).toScVal()];
 
-    const result = await this.invoke(
-      "get_commitment_count",
-      args,
-      signer,
-      network ?? this.networkPassphrase
-    );
-    return Number(result.u32());
+      const result = await this.invoke(
+        "get_commitment_count",
+        args,
+        signer,
+        network ?? this.networkPassphrase
+      );
+      return Number(result.u32());
+    } catch (error) {
+      throw mapSalaryCommitmentError(error, { operation: "get_commitment_count" });
+    }
   }
 
   private decodeCommitmentEntry(scVal: xdr.ScVal): CommitmentEntry {
