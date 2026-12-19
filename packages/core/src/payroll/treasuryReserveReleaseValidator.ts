@@ -152,11 +152,17 @@ function isNonNegativeBigint(value: unknown): value is bigint {
   return typeof value === "bigint" && value >= 0n;
 }
 
-function normalizeRoles(roles: unknown): string[] {
+function normalizeRoles(roles: unknown): string[] | null {
   if (!Array.isArray(roles)) {
-    return [];
+    return null;
   }
-  return roles.map((role) => String(role).toUpperCase());
+  if (
+    roles.length === 0 ||
+    roles.some((role) => typeof role !== "string" || role.trim().length === 0)
+  ) {
+    return null;
+  }
+  return roles.map((role) => (role as string).trim().toUpperCase());
 }
 
 function normalizePausedCategories(state?: TreasuryReserveContractPauseState | null): string[] {
@@ -340,19 +346,28 @@ export function validateTreasuryReserveRelease(
   }
 
   const requiredRoles =
-    Array.isArray(request.requiredRoles) && request.requiredRoles.length > 0
-      ? request.requiredRoles.map((role) => String(role).toUpperCase())
-      : DEFAULT_REQUIRED_ROLES;
+    request.requiredRoles === undefined
+      ? [...DEFAULT_REQUIRED_ROLES]
+      : normalizeRoles(request.requiredRoles);
 
   const requesterRoles = normalizeRoles(request.requesterRoles);
+  if (!requiredRoles || !requesterRoles) {
+    throw new TreasuryReserveReleaseValidationError(
+      "A valid treasury reserve authorization role context is required",
+      TreasuryReserveReleaseValidationErrorCode.UNAUTHORIZED,
+      { ...context, reserveId: request.reserveId },
+      {}
+    );
+  }
+
   const isAuthorized = requesterRoles.some((role) => requiredRoles.includes(role));
 
   if (!isAuthorized) {
     throw new TreasuryReserveReleaseValidationError(
-      `Requester ${request.requester ?? "[empty]"} is not authorized to release reserve ${request.reserveId}. Required one of: ${requiredRoles.join(", ")}`,
+      "The requester is not authorized to release this treasury reserve",
       TreasuryReserveReleaseValidationErrorCode.UNAUTHORIZED,
       { ...context, reserveId: request.reserveId },
-      { requester: request.requester, requesterRoles, requiredRoles }
+      {}
     );
   }
 

@@ -95,4 +95,14 @@ describe("reserve reduction authorization input validation (#1001)", () => {
     expect((error as Error).message).not.toContain(other);
     expect((error as Error).message).not.toContain("secret-role");
   });
+
+  it("accepts canonical typed roles case-insensitively", async () => {
+    await expect(
+      assertReserveReductionAuthorized(signer, {
+        operatorAddress: signer.publicKey(),
+        roles: ["EMPLOYER"],
+        requiredRoles: ["employer"],
+      })
+    ).resolves.toBeUndefined();
+  });
 });

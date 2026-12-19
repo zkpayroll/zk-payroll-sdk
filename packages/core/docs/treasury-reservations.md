@@ -48,6 +48,11 @@ roles, and fails closed with `TREASURY_RESERVE_AUTH_CONTEXT_INVALID` when:
 - `requiredRoles` is present but not an array of non-blank strings;
 - either list exceeds `MAX_RESERVE_AUTHORIZATION_ROLES` (32).
 
-Non-string roles were previously dropped without notice, and a non-string
-`requiredRoles` entry crashed with a raw `TypeError`. Error messages never echo
-addresses or role values.
+Non-string roles are rejected without coercion, and a non-string
+`requiredRoles` entry fails safely instead of throwing a raw `TypeError`.
+Error messages and details never echo addresses or role values.
+
+Release validation also accepts typed `TreasuryReserveAuthorizationContext`-
+compatible role lists. Malformed or empty role lists fail closed with
+`TREASURY_RESERVE_UNAUTHORIZED`; valid, case-insensitive role matches remain
+authorized for payroll admins, treasury operators, and employers.
