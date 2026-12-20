@@ -434,6 +434,9 @@ export * from "./batches/retryValidation";
 
 // ── Precision Validation, Hash Normalization, Batch Corrections, & Activation (#991, #995, #996, #999) ──
 export * from "./payroll/payoutPrecisionVerification";
+
+// ── Payout Failure Reason Mapping (#1156) ───────────────────────────────────
+export * from "./payroll/payoutFailureReasonMapping";
 export * from "./receipts/hashNormalization";
 export * from "./batch/batchCorrectionRequest";
 export {

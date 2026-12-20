@@ -18,6 +18,12 @@ import {
   verifyPayoutPrecision,
   type PayoutPrecisionViolationCode,
 } from "../payroll/payoutPrecisionVerification";
+import {
+  mapPayoutFailureReason,
+  type PayoutFailureCode,
+} from "../payroll/payoutFailureReasonMapping";
+
+export type { PayoutFailureCode } from "../payroll/payoutFailureReasonMapping";
 
 export interface ExecutePaymentResponse {
   txHash: string;
@@ -44,19 +50,6 @@ export interface PayoutFailureDiagnostics {
   /** The underlying error message, if any. */
   cause?: string;
 }
-
-export type PayoutFailureCode =
-  | "TRANSIENT_FAILED"
-  | "INSUFFICIENT_BALANCE"
-  | "INSUFFICIENT_ALLOWANCE"
-  | "UNAUTHORIZED"
-  | "INVALID_RECIPIENT"
-  | "INVALID_AMOUNT"
-  | "PRECISION_LOSS"
-  | "CONTRACT_REJECTED"
-  | "NETWORK_ERROR"
-  | "TIMEOUT"
-  | "UNKNOWN";
 
 /**
  * Error thrown when a payout execution fails. Carries structured
@@ -276,103 +269,7 @@ export class PaymentExecutorClient extends BaseContractWrapper {
   }
 
   private classifyFailure(error: unknown): PayoutFailureDiagnostics {
-    const cause = this.extractMessage(error);
-    const lower = cause.toLowerCase();
-
-    if (lower.includes("insufficient balance") || lower.includes("balance is too low")) {
-      return {
-        retryable: true,
-        code: "INSUFFICIENT_BALANCE",
-        message: "The source account has insufficient balance for this payout.",
-        action: "Fund the source account and retry.",
-        retryAfterMs: 5000,
-        cause,
-      };
-    }
-
-    if (lower.includes("insufficient allowance") || lower.includes("allowance")) {
-      return {
-        retryable: true,
-        code: "INSUFFICIENT_ALLOWANCE",
-        message: "The spender allowance is insufficient for this payout.",
-        action: "Increase the token allowance for the payment executor and retry.",
-        retryAfterMs: 5000,
-        cause,
-      };
-    }
-
-    if (
-      lower.includes("unauthorized") ||
-      lower.includes("not authorized") ||
-      lower.includes("auth")
-    ) {
-      return {
-        retryable: false,
-        code: "UNAUTHORIZED",
-        message: "The signer is not authorized to execute this payout.",
-        action: "Verify the signer key and its role in the payroll contract.",
-        cause,
-      };
-    }
-
-    if (lower.includes("timeout") || lower.includes("timed out")) {
-      return {
-        retryable: true,
-        code: "TIMEOUT",
-        message: "The payout transaction timed out.",
-        action: "Retry the payout after a short backoff.",
-        retryAfterMs: 2000,
-        cause,
-      };
-    }
-
-    if (
-      lower.includes("network") ||
-      lower.includes("connection") ||
-      lower.includes("fetch") ||
-      lower.includes("rpc")
-    ) {
-      return {
-        retryable: true,
-        code: "NETWORK_ERROR",
-        message: "A network error occurred while submitting the payout.",
-        action: "Check network connectivity and retry.",
-        retryAfterMs: 3000,
-        cause,
-      };
-    }
-
-    if (lower.includes("contract") || lower.includes("reject")) {
-      return {
-        retryable: false,
-        code: "CONTRACT_REJECTED",
-        message: "The payroll contract rejected the payout.",
-        action: "Review the contract state and payout parameters before retrying.",
-        cause,
-      };
-    }
-
-    return {
-      retryable: false,
-      code: "TRANSIENT_FAILED",
-      message: "The payout transaction failed.",
-      action: "Inspect the cause and contact support if the issue persists.",
-      cause,
-    };
-  }
-
-  private extractMessage(error: unknown): string {
-    if (error instanceof Error) {
-      return error.message;
-    }
-    if (typeof error === "string") {
-      return error;
-    }
-    try {
-      return JSON.stringify(error);
-    } catch {
-      return String(error);
-    }
+    return mapPayoutFailureReason(error);
   }
 
   private isValidAddress(value: string): boolean {
