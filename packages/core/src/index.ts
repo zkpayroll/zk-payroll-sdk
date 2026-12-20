@@ -325,6 +325,10 @@ export * from "./payroll/periodReopeningRestrictions";
 // ── Treasury Balance Buffer Enforcement (#706) ─────────────────────────────
 export * from "./treasury/balanceBufferEnforcement";
 
+// ── Treasury Balance Reconciliation (#1152, #1153) ─────────────────────────
+export * from "./treasury/balanceReconciliation";
+export * from "./treasury/balanceReconciliationValidation";
+
 // ── Emergency Payroll Pause Authorization (#692) ───────────────────────────
 export * from "./pause/emergencyPauseAuthorization";
 
