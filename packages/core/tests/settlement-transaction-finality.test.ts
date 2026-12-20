@@ -101,4 +101,56 @@ describe("pollSettlementTransactionFinality", () => {
       pollSettlementTransactionFinality(client, "reference", { timeoutMs: Number.NaN })
     ).rejects.toThrow("timeoutMs");
   });
+
+  it("stops immediately when the signal is already aborted", async () => {
+    const client = {
+      getTransaction: jest.fn(),
+      getLatestLedger: jest.fn(),
+    };
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      pollSettlementTransactionFinality(client, "reference", { signal: controller.signal })
+    ).rejects.toThrow("Settlement finality polling was cancelled.");
+    expect(client.getTransaction).not.toHaveBeenCalled();
+  });
+
+  it("cancels an in-flight wait between polling attempts", async () => {
+    const controller = new AbortController();
+    const client = {
+      getTransaction: jest.fn().mockResolvedValue({ status: "SUCCESS", ledger: 40 }),
+      getLatestLedger: jest.fn().mockResolvedValue({ sequence: 40 }),
+    };
+
+    const result = pollSettlementTransactionFinality(client, "reference", {
+      minConfirmations: 2,
+      intervalMs: 1000,
+      timeoutMs: 60000,
+      signal: controller.signal,
+    });
+
+    await Promise.resolve();
+    controller.abort();
+
+    await expect(result).rejects.toThrow("Settlement finality polling was cancelled.");
+    expect(client.getTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("never surfaces the raw transaction reference in thrown errors", async () => {
+    const client = {
+      getTransaction: jest.fn().mockRejectedValue(new Error("boom")),
+      getLatestLedger: jest.fn(),
+    };
+
+    let caught: Error | undefined;
+    try {
+      await pollSettlementTransactionFinality(client, "SECRET-PAYROLL-TX-REF");
+    } catch (error) {
+      caught = error as Error;
+    }
+
+    expect(caught).toBeDefined();
+    expect(caught?.message).not.toContain("SECRET-PAYROLL-TX-REF");
+  });
 });
