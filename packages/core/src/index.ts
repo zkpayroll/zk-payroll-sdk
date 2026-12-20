@@ -104,6 +104,29 @@ export * from "./types";
 export * from "./progress";
 export * from "./roles";
 export {
+  DRAFT_LOCK_LIFECYCLE_STATES,
+  DRAFT_LOCK_REASON_CODES,
+  MIN_DRAFT_LOCK_TTL_MS,
+  MAX_DRAFT_LOCK_TTL_MS,
+  DRAFT_LOCK_BEHAVIOR_MESSAGES,
+  DraftLockBehaviorError,
+  PayrollDraftLockController,
+  validateDraftLockRecord,
+  assertValidDraftLockRecord,
+  validateDraftLockTransition,
+} from "./draft/draftLockManager";
+export type {
+  DraftLockLifecycleState,
+  DraftLockReasonCode,
+  DraftLockBehaviorErrorCode,
+  DraftLockRecord,
+  DraftLockValidationIssue,
+  DraftLockValidationResult,
+  AcquireDraftLockInput,
+  RenewDraftLockInput,
+  ReleaseDraftLockInput,
+} from "./draft/draftLockManager";
+export {
   IdempotencyRegistry,
   IdempotencyKeyConflictError,
   IdempotencyKeyRequiredError,
