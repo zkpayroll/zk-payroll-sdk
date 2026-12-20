@@ -146,6 +146,68 @@ describe("Batch Correction Request Helpers (#996)", () => {
       expect(res.valid).toBe(false);
       expect(res.issues.some((i) => i.code === "MISSING_AMOUNT")).toBe(true);
     });
+
+    it("rejects a replacement destination that is not a valid Stellar address (#1140, #1141)", () => {
+      const req = createBatchCorrectionRequest({
+        batchId: BATCH_ID,
+        corrections: [
+          { itemId: "EMP-001", action: "replace_destination", newDestination: "GABC1234NEWDEST" },
+        ],
+      });
+
+      const res = validateBatchCorrectionRequest(req, [FAILED_ITEM_1]);
+      expect(res.valid).toBe(false);
+      const issue = res.issues.find((i) => i.code === "INVALID_DESTINATION");
+      expect(issue).toBeDefined();
+      expect(issue?.critical).toBe(true);
+    });
+
+    it("accepts a replacement destination that is a valid Stellar address (#1140, #1141)", () => {
+      const req = createBatchCorrectionRequest({
+        batchId: BATCH_ID,
+        corrections: [
+          {
+            itemId: "EMP-001",
+            action: "replace_destination",
+            newDestination: "GA2C5RFPE6GCKMY3US5PBO6CSMVTDIVRNM5SX5QJ2GNGD644TM3WNR7C",
+          },
+        ],
+      });
+
+      const res = validateBatchCorrectionRequest(req, [FAILED_ITEM_1]);
+      expect(res.issues.some((i) => i.code === "INVALID_DESTINATION")).toBe(false);
+    });
+
+    it.each([
+      ["zero", 0n],
+      ["negative", -100n],
+      ["fractional string", "100.5"],
+      ["non-numeric string", "not-a-number"],
+    ])("rejects a replacement amount that is not a positive integer: %s (#1140, #1141)", (_label, newAmount) => {
+      const req = createBatchCorrectionRequest({
+        batchId: BATCH_ID,
+        corrections: [{ itemId: "EMP-001", action: "adjust_amount", newAmount: newAmount as any }],
+      });
+
+      const res = validateBatchCorrectionRequest(req, [FAILED_ITEM_1]);
+      expect(res.valid).toBe(false);
+      const issue = res.issues.find((i) => i.code === "INVALID_AMOUNT");
+      expect(issue).toBeDefined();
+      expect(issue?.critical).toBe(true);
+    });
+
+    it.each([
+      ["bigint", 5000000n],
+      ["numeric string", "5000000"],
+    ])("accepts a positive integer replacement amount as %s (#1140, #1141)", (_label, newAmount) => {
+      const req = createBatchCorrectionRequest({
+        batchId: BATCH_ID,
+        corrections: [{ itemId: "EMP-001", action: "adjust_amount", newAmount: newAmount as any }],
+      });
+
+      const res = validateBatchCorrectionRequest(req, [FAILED_ITEM_1]);
+      expect(res.issues.some((i) => i.code === "INVALID_AMOUNT")).toBe(false);
+    });
   });
 
   describe("applyBatchCorrections", () => {
@@ -156,7 +218,7 @@ describe("Batch Correction Request Helpers (#996)", () => {
           {
             itemId: "EMP-001",
             action: "replace_destination",
-            newDestination: "GABC1234NEWDEST",
+            newDestination: "GA2C5RFPE6GCKMY3US5PBO6CSMVTDIVRNM5SX5QJ2GNGD644TM3WNR7C",
           },
           {
             itemId: "EMP-003",
@@ -182,7 +244,7 @@ describe("Batch Correction Request Helpers (#996)", () => {
       expect(res.appliedCount).toBe(2);
 
       const updated1 = res.updatedItems.find((i) => i.employeeId === "EMP-001");
-      expect(updated1?.destination).toBe("GABC1234NEWDEST");
+      expect(updated1?.destination).toBe("GA2C5RFPE6GCKMY3US5PBO6CSMVTDIVRNM5SX5QJ2GNGD644TM3WNR7C");
       expect(updated1?.outcome).toBe("pending");
 
       const updated2 = res.updatedItems.find((i) => i.employeeId === "EMP-002");

@@ -18,6 +18,7 @@
 import { createHash } from "crypto";
 import type { BatchItem } from "./partialBatchFailureParser";
 import type { PayoutAttemptOutcome } from "./payoutRetryTotals";
+import { validatePayoutDestination } from "../employees/payoutDestination";
 
 /**
  * Permissible actions in a batch correction item.
@@ -118,6 +119,28 @@ export function maskCorrectionItemId(id: string): string {
   const trimmed = id.trim();
   if (trimmed.length <= 6) return "***";
   return `${trimmed.slice(0, 3)}…${trimmed.slice(-3)}`;
+}
+
+/**
+ * Validates that a correction's replacement amount is a positive whole-unit
+ * integer (base units — stroops, not decimal XLM), rejecting negative,
+ * zero, fractional, or unparseable values before they can ever reach
+ * {@link applyBatchCorrections}.
+ *
+ * This is intentionally a lighter check than `parsePayrollAmount` in
+ * `assets/amountParsing.ts`: a correction's `newAmount` carries no
+ * `AssetMetadata`, so there is no decimal/asset context to parse against
+ * here — only the base-unit integer bounds that apply regardless of asset.
+ */
+function isPositiveIntegerAmount(amount: bigint | string): boolean {
+  if (typeof amount === "bigint") return amount > 0n;
+  const trimmed = amount.trim();
+  if (!/^\d+$/.test(trimmed)) return false;
+  try {
+    return BigInt(trimmed) > 0n;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -289,24 +312,49 @@ export function validateBatchCorrectionRequest(
       }
     }
 
-    if (correction.action === "replace_destination" && !correction.newDestination?.trim()) {
-      issues.push({
-        code: "MISSING_DESTINATION",
-        field: `corrections[${correction.itemId}].newDestination`,
-        message: `Destination replacement requested for item ${masked} but no replacement provided.`,
-        critical: true,
-      });
-      continue;
+    if (correction.action === "replace_destination") {
+      if (!correction.newDestination?.trim()) {
+        issues.push({
+          code: "MISSING_DESTINATION",
+          field: `corrections[${correction.itemId}].newDestination`,
+          message: `Destination replacement requested for item ${masked} but no replacement provided.`,
+          critical: true,
+        });
+        continue;
+      }
+
+      const destinationCheck = validatePayoutDestination(correction.newDestination);
+      if (!destinationCheck.ok) {
+        issues.push({
+          code: "INVALID_DESTINATION",
+          field: `corrections[${correction.itemId}].newDestination`,
+          message: `Destination replacement for item ${masked} is not a valid Stellar account or muxed account.`,
+          critical: true,
+        });
+        continue;
+      }
     }
 
-    if (correction.action === "adjust_amount" && correction.newAmount === undefined) {
-      issues.push({
-        code: "MISSING_AMOUNT",
-        field: `corrections[${correction.itemId}].newAmount`,
-        message: `Amount adjustment requested for item ${masked} but no replacement amount provided.`,
-        critical: true,
-      });
-      continue;
+    if (correction.action === "adjust_amount") {
+      if (correction.newAmount === undefined) {
+        issues.push({
+          code: "MISSING_AMOUNT",
+          field: `corrections[${correction.itemId}].newAmount`,
+          message: `Amount adjustment requested for item ${masked} but no replacement amount provided.`,
+          critical: true,
+        });
+        continue;
+      }
+
+      if (!isPositiveIntegerAmount(correction.newAmount)) {
+        issues.push({
+          code: "INVALID_AMOUNT",
+          field: `corrections[${correction.itemId}].newAmount`,
+          message: `Amount adjustment for item ${masked} must be a positive whole-unit integer.`,
+          critical: true,
+        });
+        continue;
+      }
     }
 
     if (correction.action === "retry" || correction.action === "replace_destination" || correction.action === "adjust_amount") {
