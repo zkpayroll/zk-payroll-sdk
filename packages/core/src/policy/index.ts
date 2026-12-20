@@ -17,3 +17,19 @@ export * from "./fixtures";
 export * from "./migration";
 export * from "./effectiveDateGuardrails";
 export * from "./configurationVersions";
+
+// ── Payroll Policy Revision Comparison ──────────────────────────────────────
+export type {
+  PayrollPolicyRevisionField,
+  PayrollPolicyFieldChange,
+  PayrollPolicyRecipientChange,
+  PayrollPolicyRevisionComparisonInput,
+  PayrollPolicyRevisionComparisonResult,
+  PayrollPolicyRevisionComparisonIssue,
+} from "./revisionComparison";
+export {
+  PayrollPolicyRevisionComparisonError,
+  validatePayrollPolicyRevisionComparisonInput,
+  assertPayrollPolicyRevisionComparisonInput,
+  comparePayrollPolicyRevisions,
+} from "./revisionComparison";
