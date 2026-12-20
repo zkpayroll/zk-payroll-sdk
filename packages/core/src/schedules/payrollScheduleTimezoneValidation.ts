@@ -164,8 +164,7 @@ export class PayrollScheduleTimezoneValidationError extends ZkPayrollError {
   public readonly issues: readonly PayrollScheduleTimezoneValidationIssue[];
 
   constructor(issues: readonly PayrollScheduleTimezoneValidationIssue[]) {
-    const first =
-      issues.find((issue) => issue.severity === "error") ?? issues[0];
+    const first = issues.find((issue) => issue.severity === "error") ?? issues[0];
     super(
       first?.message ?? "Payroll schedule timezone validation failed.",
       first?.code ?? PayrollScheduleTimezoneIssueCode.INVALID_INPUT,
@@ -177,7 +176,9 @@ export class PayrollScheduleTimezoneValidationError extends ZkPayrollError {
 }
 
 /** Returns true when the value is a payroll schedule timezone validation error. */
-export function isPayrollScheduleTimezoneValidationError(error: unknown): boolean {
+export function isPayrollScheduleTimezoneValidationError(
+  error: unknown
+): error is PayrollScheduleTimezoneValidationError {
   return error instanceof PayrollScheduleTimezoneValidationError;
 }
 
@@ -361,6 +362,7 @@ export function validatePayrollScheduleTimezone(
     } else if (request.timezone.trim() !== "") {
       if (isValidPayrollTimezone(request.timezone)) {
         timezone = normalizePayrollTimezone(request.timezone);
+        timezoneValid = true;
       } else {
         timezoneValid = false;
         issues.push(makeIssue(PayrollScheduleTimezoneIssueCode.INVALID_TIMEZONE, "timezone"));
@@ -370,9 +372,10 @@ export function validatePayrollScheduleTimezone(
 
   let explicitExecutionTimestamp: number | undefined;
   let resolution: PayrollLocalDateTimeResolution | undefined;
-  const hasLocalDateTime =
-    requestUsable && request.localDateTime !== undefined && request.localDateTime !== null;
-  const hasDate = requestUsable && request.date !== undefined && request.date !== null;
+  const localDateTime = requestUsable ? request.localDateTime : undefined;
+  const date = requestUsable ? request.date : undefined;
+  const hasLocalDateTime = localDateTime !== undefined && localDateTime !== null;
+  const hasDate = date !== undefined && date !== null;
 
   if (hasLocalDateTime && hasDate) {
     issues.push(
@@ -385,11 +388,11 @@ export function validatePayrollScheduleTimezone(
   }
 
   if (hasLocalDateTime) {
-    if (!isValidPayrollLocalDateTime(request.localDateTime)) {
+    if (!isValidPayrollLocalDateTime(localDateTime)) {
       issues.push(makeIssue(PayrollScheduleTimezoneIssueCode.INVALID_LOCAL_TIME, "localDateTime"));
     } else if (timezoneValid) {
       try {
-        resolution = resolvePayrollLocalDateTime(request.localDateTime, timezone, {
+        resolution = resolvePayrollLocalDateTime(localDateTime, timezone, {
           ambiguousTime,
           nonexistentTime,
         });
@@ -494,7 +497,7 @@ export function validatePayrollScheduleTimezone(
     issues.push(makeIssue(PayrollScheduleTimezoneIssueCode.INVALID_PERIOD_LABEL, "periodLabel"));
   }
 
-  const normalized = safeOptions.strict
+  const normalized = safeOptions.strict === true
     ? issues.map((entry) =>
         entry.severity === "warning"
           ? { ...entry, severity: "error" as const, critical: true }
@@ -534,7 +537,9 @@ export function validatePayrollScheduleTimezone(
             );
             break;
           case "invalid_timezone":
-            normalized.push(makeIssue(PayrollScheduleTimezoneIssueCode.INVALID_TIMEZONE, "timezone"));
+            normalized.push(
+              makeIssue(PayrollScheduleTimezoneIssueCode.INVALID_TIMEZONE, "timezone")
+            );
             break;
           default:
             normalized.push(

@@ -9,9 +9,10 @@ metadata separate from canonical period boundaries.
 ## Canonical boundaries vs. display timezones
 
 - Payroll periods are always `UTC` (`PAYROLL_TIMEZONE === "UTC"`). Period
-  identifiers such as `2026-09` resolve from the UTC calendar, so a timestamp on
-  the last day of a month in a negative offset is not attributed to the next
-  month.
+  identifiers such as `2026-09` resolve from the UTC calendar; a local display
+  offset never changes which UTC period a timestamp belongs to. For example,
+  `2026-09-30T23:30:00-04:00` is `2026-10-01T03:30:00Z` and therefore resolves
+  to period `2026-10`.
 - `normalizePayrollSchedule()` normalizes timezone identifiers, trims
   whitespace, defaults to `UTC`, and computes execution/cutoff timestamps from
   elapsed milliseconds. Cutoff lead time is not affected by DST wall-clock

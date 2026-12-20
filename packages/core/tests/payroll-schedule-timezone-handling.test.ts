@@ -168,15 +168,15 @@ describe("Payroll schedule timezone handling (#1184)", () => {
     });
 
     it("validates local date-time components and options", () => {
-      expect(isValidPayrollLocalDateTime({ year: 2026, month: 2, day: 28, hour: 12, minute: 0 })).toBe(
-        true
-      );
-      expect(isValidPayrollLocalDateTime({ year: 2026, month: 2, day: 30, hour: 12, minute: 0 })).toBe(
-        false
-      );
-      expect(isValidPayrollLocalDateTime({ year: 2026, month: 13, day: 1, hour: 12, minute: 0 })).toBe(
-        false
-      );
+      expect(
+        isValidPayrollLocalDateTime({ year: 2026, month: 2, day: 28, hour: 12, minute: 0 })
+      ).toBe(true);
+      expect(
+        isValidPayrollLocalDateTime({ year: 2026, month: 2, day: 30, hour: 12, minute: 0 })
+      ).toBe(false);
+      expect(
+        isValidPayrollLocalDateTime({ year: 2026, month: 13, day: 1, hour: 12, minute: 0 })
+      ).toBe(false);
 
       for (const localDateTime of [
         { year: 2026, month: 2, day: 30, hour: 12, minute: 0 },
@@ -223,6 +223,20 @@ describe("Payroll schedule timezone handling (#1184)", () => {
 
       expect(schedule.timezone).toBe("Asia/Tokyo");
       expect(schedule.executionTimestamp).toBe(Date.parse("2026-09-15T00:30:00.000Z"));
+    });
+
+    it("falls back to UTC when both the schedule and default timezones are blank", () => {
+      const schedule = normalizePayrollScheduleWithTimezone(
+        {
+          localDateTime: { year: 2026, month: 9, day: 15, hour: 9, minute: 30 },
+          timezone: "   ",
+          periodLabel: "2026-09",
+        },
+        { defaultTimezone: "  " }
+      );
+
+      expect(schedule.timezone).toBe("UTC");
+      expect(schedule.executionTimestamp).toBe(Date.parse("2026-09-15T09:30:00.000Z"));
     });
 
     it("preserves explicit date inputs when no local time is provided", () => {

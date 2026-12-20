@@ -257,7 +257,7 @@ function getZonedParts(
 ): Pick<CompleteLocalDateTime, "year" | "month" | "day" | "hour" | "minute" | "second"> {
   const formatter = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,
-    hourCycle: "h23",
+    hour12: false,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -488,20 +488,25 @@ export function normalizePayrollScheduleWithTimezone(
   const { localDateTime, ...rawInput } = input;
 
   let date = rawInput.date;
+  let effectiveOptions: ScheduleNormalizerOptions = scheduleOptions;
   if (localDateTime !== undefined && localDateTime !== null) {
-    const timezone =
-      typeof rawInput.timezone === "string" && rawInput.timezone.trim() !== ""
-        ? rawInput.timezone.trim()
-        : typeof scheduleOptions.defaultTimezone === "string" &&
-            scheduleOptions.defaultTimezone.trim() !== ""
-          ? scheduleOptions.defaultTimezone.trim()
-          : "UTC";
+    const hasExplicitTimezone =
+      typeof rawInput.timezone === "string" && rawInput.timezone.trim() !== "";
+    const timezone = hasExplicitTimezone
+      ? (rawInput.timezone as string).trim()
+      : typeof scheduleOptions.defaultTimezone === "string" &&
+          scheduleOptions.defaultTimezone.trim() !== ""
+        ? scheduleOptions.defaultTimezone.trim()
+        : "UTC";
     const resolution = resolvePayrollLocalDateTime(localDateTime, timezone, {
       ambiguousTime,
       nonexistentTime,
     });
     date = resolution.timestamp;
+    if (!hasExplicitTimezone) {
+      effectiveOptions = { ...scheduleOptions, defaultTimezone: timezone };
+    }
   }
 
-  return normalizePayrollSchedule({ ...rawInput, date }, scheduleOptions);
+  return normalizePayrollSchedule({ ...rawInput, date }, effectiveOptions);
 }

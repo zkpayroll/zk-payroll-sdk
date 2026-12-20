@@ -211,6 +211,22 @@ describe("Payroll schedule timezone validation (#1185)", () => {
     );
   });
 
+  it("uses an explicit valid timezone even when the default timezone option is invalid", () => {
+    const result = validatePayrollScheduleTimezone(
+      {
+        localDateTime: { year: 2026, month: 9, day: 15, hour: 9, minute: 30 },
+        timezone: "America/New_York",
+      },
+      { referenceTimestamp: REFERENCE_TIME, defaultTimezone: "Mars/Olympus" }
+    );
+
+    expect(result.isValid).toBe(false);
+    expect(codes(result.issues)).toEqual([PayrollScheduleTimezoneIssueCode.INVALID_TIMEZONE]);
+    expect(result.issues[0].field).toBe("defaultTimezone");
+    expect(result.resolution?.timestamp).toBe(Date.parse("2026-09-15T13:30:00.000Z"));
+    expect(result.normalizedSchedule).toBeUndefined();
+  });
+
   it("warns when both date and localDateTime are provided", () => {
     const result = validatePayrollScheduleTimezone(
       {
