@@ -27,3 +27,4 @@ export * from "./bulkEditConcurrencyControl";
 export * from "./beneficiaryChangeVerification";
 export * from "./commitmentReplacement";
 export * from "./commitmentRotation";
+export * from "./recipientPaymentPreference";

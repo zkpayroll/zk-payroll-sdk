@@ -104,6 +104,24 @@ export * from "./types";
 export * from "./progress";
 export * from "./roles";
 export {
+  PAYMENT_PREFERENCE_CHANNELS,
+  PAYMENT_PREFERENCE_MEMO_TYPES,
+  RECIPIENT_PAYMENT_PREFERENCE_MESSAGES,
+  RecipientPaymentPreferenceValidationError,
+  validateRecipientPaymentPreference,
+  assertValidRecipientPaymentPreference,
+  validateRecipientPaymentPreferenceSet,
+} from "./employees/recipientPaymentPreference";
+export type {
+  PaymentPreferenceChannel,
+  PaymentPreferenceMemoType,
+  RecipientPaymentPreferenceErrorCode,
+  RecipientPaymentPreference,
+  RecipientPaymentPreferenceIssue,
+  RecipientPaymentPreferenceValidationResult,
+  ValidateRecipientPaymentPreferenceOptions,
+} from "./employees/recipientPaymentPreference";
+export {
   IdempotencyRegistry,
   IdempotencyKeyConflictError,
   IdempotencyKeyRequiredError,
