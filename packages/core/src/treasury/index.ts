@@ -35,6 +35,8 @@ export type {
   ReservationReconciliationResult,
   ReserveRequest,
   ReserveResponse,
+  TreasuryReserveAuthorizationRole,
+  TreasuryReserveAuthorizationContext,
   ReleaseReservationRequest,
   ReleaseReservationResponse,
   FinalizeReservationRequest,

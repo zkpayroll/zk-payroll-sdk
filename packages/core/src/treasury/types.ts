@@ -213,6 +213,15 @@ export interface ReserveRequest {
   correlationId?: string;
 }
 
+/** Canonical treasury reserve authorization roles. */
+export type TreasuryReserveAuthorizationRole =
+  | "PAYROLL_ADMIN"
+  | "TREASURY"
+  | "EMPLOYER"
+  | "payroll_admin"
+  | "treasury"
+  | "employer";
+
 /** Authorization facts required before reducing or finalizing a reserve. */
 export interface ReserveReductionAuthorizationContext {
   /** Operator address expected to sign the contract call. */
@@ -222,6 +231,9 @@ export interface ReserveReductionAuthorizationContext {
   /** Optional additional roles required by the integration. */
   requiredRoles?: readonly string[];
 }
+
+/** Typed alias for reserve authorization context consumers. */
+export type TreasuryReserveAuthorizationContext = ReserveReductionAuthorizationContext;
 
 /**
  * Response from a successful reservation creation.
