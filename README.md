@@ -395,6 +395,51 @@ privacy-safe `ApprovalSnapshotFreshnessError` when the snapshot is not fresh.
 See [Approval snapshot freshness checks](packages/core/docs/approval-snapshot-freshness.md)
 for statuses, defaults, boundaries, validation rules, and error codes.
 
+## Payroll schedule timezone handling
+
+Resolve and validate payroll schedules configured in local IANA timezones while
+keeping canonical payroll periods and cycle bounds on UTC boundaries. Daylight
+saving gaps and overlaps are rejected by default, with explicit opt-in
+resolution policies:
+
+```typescript
+import {
+  normalizePayrollScheduleWithTimezone,
+  resolvePayrollLocalDateTime,
+  validatePayrollScheduleTimezone,
+} from "@zk-payroll/core";
+
+const resolution = resolvePayrollLocalDateTime(
+  { year: 2026, month: 9, day: 15, hour: 9, minute: 30 },
+  "America/New_York"
+);
+resolution.timestamp; // UTC instant for 09:30 local time
+
+const schedule = normalizePayrollScheduleWithTimezone({
+  localDateTime: { year: 2026, month: 9, day: 15, hour: 9, minute: 30 },
+  timezone: "America/New_York",
+  periodLabel: "2026-09",
+});
+
+const validation = validatePayrollScheduleTimezone({
+  localDateTime: { year: 2026, month: 9, day: 15, hour: 9, minute: 30 },
+  timezone: "America/New_York",
+});
+if (!validation.isValid) {
+  console.error(validation.errors.join("; "));
+}
+```
+
+`resolvePayrollLocalDateTime()` rejects ambiguous fall-back times and
+nonexistent spring-forward times with `PayrollTimezoneBoundaryError` unless
+`ambiguousTime: "earlier" | "later"` or `nonexistentTime: "shift_forward"` is
+set. `normalizePayrollScheduleWithTimezone()` resolves local wall-clock
+execution times before normalization, while `validatePayrollScheduleTimezone()`
+accumulates field and option issues, warns on deterministic DST resolution, and
+supports `strict` mode. See
+[Payroll schedule timezone handling](packages/core/docs/payroll-schedule-timezone.md)
+for resolution rules, validation codes, and privacy guarantees.
+
 ## SDK Blocked Execution Diagnostics
 
 Pure, privacy-safe diagnostics engine for identifying, categorizing, and explaining why a payroll execution is blocked prior to on-chain submission (`#605`).
