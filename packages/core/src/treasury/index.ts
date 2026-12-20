@@ -55,5 +55,6 @@ export * from "./replenishmentReadiness";
 export * from "./payerAccountStatus";
 export * from "./balanceBufferEnforcement";
 
-// ── Treasury Balance Reconciliation (#1152) ────────────────────────────────
+// ── Treasury Balance Reconciliation (#1152, #1153) ─────────────────────────
 export * from "./balanceReconciliation";
+export * from "./balanceReconciliationValidation";

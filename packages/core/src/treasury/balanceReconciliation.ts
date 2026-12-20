@@ -15,6 +15,8 @@
  * so reconciliation output can be logged without leaking sensitive data.
  */
 
+import { assertTreasuryBalanceReconciliationInput } from "./balanceReconciliationValidation";
+
 /** A movement that changes the expected treasury balance. */
 export type TreasuryBalanceMovementKind =
   | "deposit"
@@ -127,6 +129,7 @@ export function computeExpectedTreasuryBalance(expected: ExpectedTreasuryBalance
 export function reconcileTreasuryBalance(
   input: TreasuryBalanceReconciliationInput
 ): TreasuryBalanceReconciliationResult {
+  assertTreasuryBalanceReconciliationInput(input);
   const entries: TreasuryBalanceReconciliationEntry[] = [];
 
   const observedByAsset = new Map<string, ObservedTreasuryBalance>();
