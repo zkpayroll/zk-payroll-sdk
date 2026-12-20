@@ -104,6 +104,22 @@ export * from "./types";
 export * from "./progress";
 export * from "./roles";
 export {
+  HOLD_STATUS_VALIDATION_MESSAGES,
+  ComplianceHoldStatusValidationError,
+  validateComplianceHoldStatus,
+  assertValidComplianceHoldStatus,
+  validateComplianceHoldStatusList,
+  validateHoldStatusTransition,
+  evaluateComplianceHoldStatusFailClosed,
+} from "./compliance/holdStatusValidation";
+export type {
+  HoldStatusValidationErrorCode,
+  HoldStatusValidationIssue,
+  HoldStatusValidationResult,
+  ValidateHoldStatusOptions,
+  FailClosedHoldEvaluation,
+} from "./compliance/holdStatusValidation";
+export {
   IdempotencyRegistry,
   IdempotencyKeyConflictError,
   IdempotencyKeyRequiredError,

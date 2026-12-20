@@ -27,4 +27,21 @@ export type { HoldValidationIssue } from "./HoldRequestBuilder";
 
 export { ComplianceHoldValidationError, HoldReleaseAuthorizationError } from "./errors";
 
+export {
+  HOLD_STATUS_VALIDATION_MESSAGES,
+  ComplianceHoldStatusValidationError,
+  validateComplianceHoldStatus,
+  assertValidComplianceHoldStatus,
+  validateComplianceHoldStatusList,
+  validateHoldStatusTransition,
+  evaluateComplianceHoldStatusFailClosed,
+} from "./holdStatusValidation";
+export type {
+  HoldStatusValidationErrorCode,
+  HoldStatusValidationIssue,
+  HoldStatusValidationResult,
+  ValidateHoldStatusOptions,
+  FailClosedHoldEvaluation,
+} from "./holdStatusValidation";
+
 export * from "./holdReasons";
