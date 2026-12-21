@@ -14,7 +14,7 @@ export { HOLD_REASON_EXPLANATIONS, explainHold } from "./explanations";
 
 export { parseHoldStatus } from "./HoldStatusParser";
 
-export { findBlockingHold, isPayrollActionBlocked } from "./PayrollBlockChecker";
+export { findBlockingHold, findAllBlockingHolds, isPayrollActionBlocked } from "./PayrollBlockChecker";
 
 export {
   validatePlaceHoldRequest,

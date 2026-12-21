@@ -51,6 +51,36 @@ export function findBlockingHold(
 }
 
 /**
+ * Finds every blocking hold that applies to a payroll action, across all
+ * scopes (employer, period, batch, employee), rather than stopping at the
+ * first (highest-priority) match like {@link findBlockingHold} does.
+ *
+ * Use this when a caller needs to show the full compliance status of a
+ * payroll action -- e.g. a dashboard listing every reason an employee's pay
+ * is currently withheld -- rather than just the single hold that would be
+ * cited to explain a block.
+ */
+export function findAllBlockingHolds(
+  target: PayrollActionScope,
+  holds: readonly ComplianceHold[]
+): ComplianceHold[] {
+  const matches: ComplianceHold[] = [];
+
+  for (const { scope, getId } of SCOPE_CHECK_ORDER) {
+    const id = getId(target);
+    if (id === undefined) continue;
+
+    for (const hold of holds) {
+      if (hold.target.scope === scope && hold.target.id === id && isBlocking(hold)) {
+        matches.push(hold);
+      }
+    }
+  }
+
+  return matches;
+}
+
+/**
  * Determines whether a payroll action is blocked by a compliance hold,
  * checking employer, period, batch, and employee scopes.
  *

@@ -10,6 +10,7 @@ import {
   parseHoldStatus,
   explainHold,
   findBlockingHold,
+  findAllBlockingHolds,
   isPayrollActionBlocked,
   ComplianceHoldValidationError,
   HoldReleaseAuthorizationError,
@@ -288,6 +289,67 @@ describe("findBlockingHold / isPayrollActionBlocked", () => {
     const result = isPayrollActionBlocked({ employer: "employer-1" }, [periodHold]);
 
     expect(result.blocked).toBe(false);
+  });
+});
+
+describe("findAllBlockingHolds (#1144)", () => {
+  it("returns every blocking hold across all matching scopes, not just the highest-priority one", () => {
+    const employerHold = activeHold({
+      holdId: "hold-employer",
+      target: { scope: "employer", id: "employer-1" },
+    });
+    const employeeHold = activeHold({
+      holdId: "hold-employee",
+      target: { scope: "employee", id: "emp-9" },
+    });
+
+    const matches = findAllBlockingHolds({ employer: "employer-1", employee: "emp-9" }, [
+      employeeHold,
+      employerHold,
+    ]);
+
+    expect(matches.map((h) => h.holdId).sort()).toEqual(["hold-employee", "hold-employer"]);
+  });
+
+  it("returns multiple holds at the same scope", () => {
+    const first = activeHold({ holdId: "hold-a", target: { scope: "employee", id: "emp-9" } });
+    const second = activeHold({
+      holdId: "hold-b",
+      reasonCode: "SANCTIONS_SCREENING",
+      target: { scope: "employee", id: "emp-9" },
+    });
+
+    const matches = findAllBlockingHolds({ employer: "employer-1", employee: "emp-9" }, [
+      first,
+      second,
+    ]);
+
+    expect(matches).toHaveLength(2);
+  });
+
+  it("excludes released holds", () => {
+    const released = activeHold({ state: "released" });
+    const matches = findAllBlockingHolds({ employer: "employer-1" }, [released]);
+
+    expect(matches).toHaveLength(0);
+  });
+
+  it("includes unknown-state holds (fail closed)", () => {
+    const unknown = activeHold({ state: "unknown" });
+    const matches = findAllBlockingHolds({ employer: "employer-1" }, [unknown]);
+
+    expect(matches).toHaveLength(1);
+  });
+
+  it("returns an empty array when no holds apply", () => {
+    expect(findAllBlockingHolds({ employer: "employer-1" }, [])).toEqual([]);
+  });
+
+  it("ignores scopes not provided on the target", () => {
+    const periodHold = activeHold({ target: { scope: "period", id: "period-3" } });
+    const matches = findAllBlockingHolds({ employer: "employer-1" }, [periodHold]);
+
+    expect(matches).toHaveLength(0);
   });
 });
 
