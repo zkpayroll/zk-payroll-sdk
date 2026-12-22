@@ -58,3 +58,5 @@ export * from "./runLookup";
 export * from "../policies";
 export * from "./approvalInvalidationReasons";
 export * from "./settlementTokenInterfaceGuard";
+
+export * from "./recipientPaymentPreferenceValidation";
