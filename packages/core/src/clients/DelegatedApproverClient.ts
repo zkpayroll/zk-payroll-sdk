@@ -154,9 +154,21 @@ export class DelegatedApproverClient extends BaseContractWrapper {
       );
     }
 
+    let revokedAddress: Address;
+
+    try {
+      revokedAddress = new Address(revokedBy);
+    } catch {
+      throw new ContractExecutionError(
+        "revokedBy must be a valid Stellar address to revoke a delegated approver assignment.",
+        ContractErrorCode.INVALID_RESPONSE,
+        {}
+      );
+    }
+
     const args: xdr.ScVal[] = [
       nativeToScVal(assignmentId, { type: "string" }),
-      new Address(revokedBy).toScVal(),
+      revokedAddress.toScVal(),
     ];
 
     await this.invoke(

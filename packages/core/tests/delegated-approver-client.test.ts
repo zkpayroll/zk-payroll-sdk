@@ -83,6 +83,19 @@ jest.mock("../src/adapters/BaseContractWrapper", () => {
   };
 });
 
+type DelegatedApproverInvoke = (
+  method: string,
+  args: xdr.ScVal[],
+  signer: Keypair,
+  network?: string
+) => Promise<xdr.ScVal>;
+
+function spyOnClientInvoke(
+  client: DelegatedApproverClient
+): jest.SpyInstance<Promise<xdr.ScVal>, Parameters<DelegatedApproverInvoke>> {
+  return jest.spyOn(client as unknown as { invoke: DelegatedApproverInvoke }, "invoke");
+}
+
 describe("DelegatedApproverClient", () => {
   let client: DelegatedApproverClient;
   let mockServer: jest.Mocked<rpc.Server>;
@@ -152,6 +165,89 @@ describe("DelegatedApproverClient", () => {
           mockSigner
         )
       ).resolves.toBeUndefined();
+    });
+
+    it("should invoke the correct contract method with encoded arguments", async () => {
+      const invokeSpy = spyOnClientInvoke(client);
+
+      await client.revokeDelegatedApproverAssignment(
+        "del_appr_test123",
+        VALID_ORIGINAL_APPROVER,
+        mockSigner
+      );
+
+      expect(invokeSpy).toHaveBeenCalledTimes(1);
+
+      const [method, args, signer] = invokeSpy.mock.calls[0] as unknown as [
+        string,
+        xdr.ScVal[],
+        Keypair,
+      ];
+
+      expect(method).toBe("revoke_delegated_approver_assignment");
+      expect(signer).toBe(mockSigner);
+      expect(args).toHaveLength(2);
+      expect(args[0].toXDR()).toEqual(xdr.ScVal.scvString("del_appr_test123").toXDR());
+      expect(args[1].toXDR()).toEqual(new Address(VALID_ORIGINAL_APPROVER).toScVal().toXDR());
+    });
+
+    it("should reject an empty assignment ID before contract invocation", async () => {
+      const invokeSpy = spyOnClientInvoke(client);
+
+      await expect(
+        client.revokeDelegatedApproverAssignment("", VALID_ORIGINAL_APPROVER, mockSigner)
+      ).rejects.toThrow(ContractExecutionError);
+
+      expect(invokeSpy).not.toHaveBeenCalled();
+    });
+
+    it("should reject whitespace-only assignment IDs", async () => {
+      const invokeSpy = spyOnClientInvoke(client);
+
+      await expect(
+        client.revokeDelegatedApproverAssignment("   ", VALID_ORIGINAL_APPROVER, mockSigner)
+      ).rejects.toThrow(ContractExecutionError);
+
+      expect(invokeSpy).not.toHaveBeenCalled();
+    });
+
+    it("should reject malformed revoker addresses without exposing them", async () => {
+      const invalidAddress = "not-a-valid-stellar-address";
+      const invokeSpy = spyOnClientInvoke(client);
+
+      let thrown: unknown;
+
+      try {
+        await client.revokeDelegatedApproverAssignment(
+          "del_appr_test123",
+          invalidAddress,
+          mockSigner
+        );
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toBeInstanceOf(ContractExecutionError);
+      expect((thrown as Error).message).not.toContain(invalidAddress);
+      expect(invokeSpy).not.toHaveBeenCalled();
+    });
+
+    it("should propagate contract execution failures", async () => {
+      const contractError = new ContractExecutionError(
+        "Contract rejected revocation",
+        ContractErrorCode.CONTRACT_REVERT,
+        {}
+      );
+
+      spyOnClientInvoke(client).mockRejectedValueOnce(contractError);
+
+      await expect(
+        client.revokeDelegatedApproverAssignment(
+          "del_appr_test123",
+          VALID_ORIGINAL_APPROVER,
+          mockSigner
+        )
+      ).rejects.toBe(contractError);
     });
   });
 });
