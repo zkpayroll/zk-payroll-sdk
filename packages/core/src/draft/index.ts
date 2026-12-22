@@ -44,3 +44,4 @@ export * from "./revisionLineage";
 export * from "./draftApprovalSnapshot";
 export * from "./approvalSnapshotFreshness";
 export * from "./approvalSnapshotFreshnessValidation";
+export * from "./draftLockManager";
