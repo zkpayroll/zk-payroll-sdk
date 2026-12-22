@@ -102,6 +102,28 @@ export * from "./cache";
 export * from "./amendments";
 export * from "./types";
 export * from "./progress";
+export {
+  BATCH_EXECUTION_PROGRESS_STAGES,
+  BATCH_EXECUTION_TERMINAL_STAGES,
+  BATCH_PROGRESS_REASON_CODES,
+  BATCH_EXECUTION_PROGRESS_MESSAGES,
+  BatchExecutionProgressValidationError,
+  BatchExecutionProgressReporter,
+  validateBatchExecutionProgressSnapshot,
+  assertValidBatchExecutionProgressSnapshot,
+  validateBatchProgressTransition,
+} from "./batch/batchExecutionProgress";
+export type {
+  BatchExecutionProgressStage,
+  BatchProgressReasonCode,
+  BatchExecutionProgressValidationErrorCode,
+  BatchExecutionProgressSnapshot,
+  BatchExecutionProgressEvent,
+  BatchExecutionProgressListener,
+  BatchExecutionProgressIssue,
+  BatchExecutionProgressValidationResult,
+  BatchExecutionProgressReporterOptions,
+} from "./batch/batchExecutionProgress";
 export * from "./roles";
 export {
   IdempotencyRegistry,
