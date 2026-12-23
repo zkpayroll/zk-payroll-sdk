@@ -1,5 +1,10 @@
 export { PayrollAmendmentPlanner } from "./planner";
-export type { PayrollAmendmentInput, AmendmentPlan } from "./types";
+export type {
+  PayrollAmendmentInput,
+  AmendmentPlan,
+  PayrollAdjustmentPreviewResult,
+  PayrollAdjustmentAssetTotal,
+} from "./types";
 export {
   buildAmendmentHistoryRecord,
   normalizeAmendmentHistory,
