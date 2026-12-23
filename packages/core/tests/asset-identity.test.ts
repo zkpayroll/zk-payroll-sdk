@@ -3,13 +3,43 @@ import {
   assetIdentitiesEqual,
   AssetIdentityError,
   AssetIdentityErrorCode,
+  normalizeAssetCode,
   normalizeAssetIdentity,
   tryNormalizeAssetIdentity,
 } from "../src/assets/assetIdentity";
+import type { AssetCode } from "../src/assets/assetIdentity";
 
 const ISSUER_A = Keypair.random().publicKey();
 const ISSUER_B = Keypair.random().publicKey();
 const CONTRACT_ID = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+
+describe("normalizeAssetCode", () => {
+  it("returns a typed uppercase asset code", () => {
+    const code: AssetCode = normalizeAssetCode("uSdC");
+    expect(code).toBe("USDC");
+  });
+
+  it("accepts the minimum and maximum Stellar code lengths", () => {
+    expect(normalizeAssetCode("a")).toBe("A");
+    expect(normalizeAssetCode("abcdefghijkl")).toBe("ABCDEFGHIJKL");
+  });
+
+  it("rejects empty, overlong, and non-alphanumeric codes", () => {
+    expect(() => normalizeAssetCode("")).toThrow(AssetIdentityError);
+    expect(() => normalizeAssetCode("ABCDEFGHIJKLM")).toThrow(AssetIdentityError);
+    expect(() => normalizeAssetCode("US-DC")).toThrow(AssetIdentityError);
+  });
+
+  it("can reject lowercase codes without including the input in the error", () => {
+    try {
+      normalizeAssetCode("usdc", { coerceCodeCase: false });
+      fail("expected throw");
+    } catch (err) {
+      expect(err).toBeInstanceOf(AssetIdentityError);
+      expect((err as Error).message).not.toContain("usdc");
+    }
+  });
+});
 
 describe("normalizeAssetIdentity — native XLM", () => {
   it("normalizes 'native' to the canonical native asset", () => {

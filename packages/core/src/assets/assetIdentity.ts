@@ -66,6 +66,11 @@ export class AssetIdentityError extends Error {
 
 // ── Public types ────────────────────────────────────────────────────────────
 
+declare const AssetCodeBrand: unique symbol;
+
+/** Branded, validated Stellar classic asset code in canonical uppercase form. */
+export type AssetCode = string & { readonly [AssetCodeBrand]: true };
+
 /** Discriminated kind of a normalized asset identifier. */
 export type CanonicalAssetKind = "native" | "issued" | "contract";
 
@@ -88,7 +93,7 @@ export interface CanonicalAsset {
    */
   id: string;
   /** Upper-cased asset code (`"XLM"`, `"USDC"`, ...). Absent for bare contract ids. */
-  code?: string;
+  code?: AssetCode;
   /** Verbatim (case-sensitive) issuer account id, for issued assets only. */
   issuer?: string;
   /**
@@ -120,6 +125,56 @@ const NATIVE_ALIASES = new Set(["native", "xlm"]);
 
 /** Stellar classic asset codes: 1–12 alphanumeric characters. */
 const ASSET_CODE_PATTERN = /^[A-Za-z0-9]{1,12}$/;
+
+function normalizeAssetCodeValue(
+  input: string,
+  coerceCodeCase: boolean,
+  identityInput?: string
+): AssetCode {
+  const context = identityInput === undefined ? {} : { input: identityInput, code: input };
+  if (typeof input !== "string" || input.trim() === "") {
+    throw new AssetIdentityError(
+      "Asset code must be a non-empty string.",
+      AssetIdentityErrorCode.INVALID_CODE,
+      context
+    );
+  }
+
+  if (!ASSET_CODE_PATTERN.test(input)) {
+    throw new AssetIdentityError(
+      identityInput === undefined
+        ? "Asset code must contain 1-12 alphanumeric characters."
+        : `Asset code "${input}" must be 1-12 alphanumeric characters.`,
+      AssetIdentityErrorCode.INVALID_CODE_CHARACTERS,
+      context
+    );
+  }
+
+  if (/[a-z]/.test(input) && !coerceCodeCase) {
+    throw new AssetIdentityError(
+      identityInput === undefined
+        ? "Asset code must be uppercase when code case coercion is disabled."
+        : `Asset code "${input}" is not upper case and coerceCodeCase is disabled.`,
+      AssetIdentityErrorCode.INVALID_CODE_CHARACTERS,
+      context
+    );
+  }
+
+  return input.toUpperCase() as AssetCode;
+}
+
+/**
+ * Validate and normalize a Stellar classic asset code to uppercase.
+ *
+ * @throws {AssetIdentityError} when the code is empty, malformed, or has
+ * lowercase characters while `coerceCodeCase` is disabled.
+ */
+export function normalizeAssetCode(
+  input: string,
+  options: NormalizeAssetIdentityOptions = {}
+): AssetCode {
+  return normalizeAssetCodeValue(input, options.coerceCodeCase ?? true);
+}
 
 function isValidIssuer(issuer: string): boolean {
   try {
@@ -238,24 +293,7 @@ export function normalizeAssetIdentity(
     );
   }
 
-  if (!ASSET_CODE_PATTERN.test(rawCode)) {
-    throw new AssetIdentityError(
-      `Asset code "${rawCode}" must be 1-12 alphanumeric characters.`,
-      AssetIdentityErrorCode.INVALID_CODE_CHARACTERS,
-      { input: trimmed, code: rawCode }
-    );
-  }
-
-  const hasLowerCase = /[a-z]/.test(rawCode);
-  if (hasLowerCase && !coerceCodeCase) {
-    throw new AssetIdentityError(
-      `Asset code "${rawCode}" is not upper case and coerceCodeCase is disabled.`,
-      AssetIdentityErrorCode.INVALID_CODE_CHARACTERS,
-      { input: trimmed, code: rawCode }
-    );
-  }
-
-  const code = rawCode.toUpperCase();
+  const code = normalizeAssetCodeValue(rawCode, coerceCodeCase, trimmed);
 
   if (!issuer || issuer.trim() === "") {
     throw new AssetIdentityError(
