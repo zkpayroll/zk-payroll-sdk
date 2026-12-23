@@ -1,4 +1,4 @@
-import { EventCursor, EventCursorStorage } from "./EventCursor";
+import { EventCursor, EventCursorStorage, parseEventCursor } from "./EventCursor";
 
 export class LocalStorageCursorStorage implements EventCursorStorage {
   private readonly key: string;
@@ -11,26 +11,26 @@ export class LocalStorageCursorStorage implements EventCursorStorage {
     try {
       const serialized = JSON.stringify(cursor);
       localStorage.setItem(this.key, serialized);
-    } catch (error) {
-      throw new Error(`Failed to save cursor: ${error}`);
+    } catch {
+      throw new Error("Failed to save cursor.");
     }
   }
 
   async load(): Promise<EventCursor | null> {
     try {
       const serialized = localStorage.getItem(this.key);
-      if (!serialized) return null;
-      return JSON.parse(serialized) as EventCursor;
-    } catch (error) {
-      throw new Error(`Failed to load cursor: ${error}`);
+      if (serialized === null) return null;
+      return parseEventCursor(JSON.parse(serialized) as unknown);
+    } catch {
+      throw new Error("Failed to load cursor.");
     }
   }
 
   async delete(): Promise<void> {
     try {
       localStorage.removeItem(this.key);
-    } catch (error) {
-      throw new Error(`Failed to delete cursor: ${error}`);
+    } catch {
+      throw new Error("Failed to delete cursor.");
     }
   }
 }
