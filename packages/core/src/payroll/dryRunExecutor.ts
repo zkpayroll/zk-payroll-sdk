@@ -3,8 +3,12 @@
 import type { PayrollRecipientInput } from "./recipientResolver";
 
 export interface DryRunIssue {
-  code: "EMPTY_BATCH" | "INVALID_AMOUNT" | "INVALID_ASSET" | "DUPLICATE_EMPLOYEE";
-  employeeId?: string;
+  code:
+    | "EMPTY_BATCH"
+    | "INVALID_AMOUNT"
+    | "INVALID_ASSET"
+    | "DUPLICATE_EMPLOYEE"
+    | "FEE_ESTIMATION_FAILED";
   message: string;
 }
 
@@ -34,26 +38,32 @@ export async function executePayrollDryRun(
     if (seen.has(entry.employeeId))
       issues.push({
         code: "DUPLICATE_EMPLOYEE",
-        employeeId: entry.employeeId,
         message: "Employee appears more than once.",
       });
     seen.add(entry.employeeId);
     if (entry.amount <= 0n)
       issues.push({
         code: "INVALID_AMOUNT",
-        employeeId: entry.employeeId,
         message: "Amount must be positive.",
       });
     if (!entry.asset.trim())
       issues.push({
         code: "INVALID_ASSET",
-        employeeId: entry.employeeId,
         message: "Asset is required.",
       });
     totalAmount += entry.amount;
   }
-  const estimatedFee =
-    issues.length === 0 && options.estimateFee ? await options.estimateFee(entries) : undefined;
+  let estimatedFee: bigint | undefined;
+  if (issues.length === 0 && options.estimateFee) {
+    try {
+      estimatedFee = await options.estimateFee(entries);
+    } catch {
+      issues.push({
+        code: "FEE_ESTIMATION_FAILED",
+        message: "Fee estimation failed; the payroll preview is incomplete.",
+      });
+    }
+  }
   return {
     wouldSubmit: issues.length === 0,
     totalAmount,
