@@ -454,3 +454,6 @@ export {
 export * from "./proofs/salaryCommitmentSchemeValidation";
 export * from "./verification/employerRoleOwnership";
 export * from "./api/auditorArchivedPeriodReader";
+
+// Recipient Payment Preference Validation (#1124, #1125, #1126)
+export * from "./payroll/recipientPaymentPreferenceValidation";
