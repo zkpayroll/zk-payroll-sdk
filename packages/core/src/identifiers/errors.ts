@@ -27,6 +27,12 @@ export const PayrollRunIdentifierErrorCode = {
   RUN_ID_CONTROL_CHARACTERS: "RUN_ID_CONTROL_CHARACTERS",
   /** The identifier was expected to have a 'run_' prefix but none was present. */
   RUN_ID_MISSING_PREFIX: "RUN_ID_MISSING_PREFIX",
+  /** The identifier must be employer-scoped but the namespace is missing. */
+  RUN_ID_EMPLOYER_SCOPE_REQUIRED: "RUN_ID_EMPLOYER_SCOPE_REQUIRED",
+  /** The identifier is scoped to a different employer. */
+  RUN_ID_EMPLOYER_MISMATCH: "RUN_ID_EMPLOYER_MISMATCH",
+  /** The employer identifier used for scope validation is invalid. */
+  RUN_ID_EMPLOYER_INVALID: "RUN_ID_EMPLOYER_INVALID",
   /** Request identifier format is invalid. */
   REQUEST_ID_INVALID: "REQUEST_ID_INVALID",
   /** Correlation identifier format is invalid. */
@@ -40,29 +46,32 @@ export type PayrollRunIdentifierErrorCode =
  * Privacy-preserving, actionable error messages keyed by error code.
  * Never interpolates the rejected input value.
  */
-export const PAYROLL_RUN_IDENTIFIER_ERROR_MESSAGES: Record<
-  PayrollRunIdentifierErrorCode,
-  string
-> = {
-  [PayrollRunIdentifierErrorCode.RUN_ID_INVALID_TYPE]:
-    "Payroll run identifier must be a string.",
-  [PayrollRunIdentifierErrorCode.RUN_ID_EMPTY]:
-    "Payroll run identifier cannot be empty or blank.",
-  [PayrollRunIdentifierErrorCode.RUN_ID_TOO_LONG]:
-    "Payroll run identifier exceeds the maximum permitted character length.",
-  [PayrollRunIdentifierErrorCode.RUN_ID_INVALID_FORMAT]:
-    "Payroll run identifier must be 'run_' followed by 64 hexadecimal characters, or 64 hex characters.",
-  [PayrollRunIdentifierErrorCode.RUN_ID_MALFORMED_HEX]:
-    "Payroll run identifier contains invalid non-hexadecimal characters.",
-  [PayrollRunIdentifierErrorCode.RUN_ID_CONTROL_CHARACTERS]:
-    "Payroll run identifier contains prohibited control or whitespace characters.",
-  [PayrollRunIdentifierErrorCode.RUN_ID_MISSING_PREFIX]:
-    "Payroll run identifier must start with the 'run_' prefix in strict mode.",
-  [PayrollRunIdentifierErrorCode.REQUEST_ID_INVALID]:
-    "Request identifier must be 'req_' followed by 64 hexadecimal characters.",
-  [PayrollRunIdentifierErrorCode.CORRELATION_ID_INVALID]:
-    "Correlation identifier must be 'corr_' followed by 64 hex characters, an underscore, and 8 hex characters.",
-};
+export const PAYROLL_RUN_IDENTIFIER_ERROR_MESSAGES: Record<PayrollRunIdentifierErrorCode, string> =
+  {
+    [PayrollRunIdentifierErrorCode.RUN_ID_INVALID_TYPE]: "Payroll run identifier must be a string.",
+    [PayrollRunIdentifierErrorCode.RUN_ID_EMPTY]:
+      "Payroll run identifier cannot be empty or blank.",
+    [PayrollRunIdentifierErrorCode.RUN_ID_TOO_LONG]:
+      "Payroll run identifier exceeds the maximum permitted character length.",
+    [PayrollRunIdentifierErrorCode.RUN_ID_INVALID_FORMAT]:
+      "Payroll run identifier must be 'run_' followed by 64 hexadecimal characters, or 64 hex characters.",
+    [PayrollRunIdentifierErrorCode.RUN_ID_MALFORMED_HEX]:
+      "Payroll run identifier contains invalid non-hexadecimal characters.",
+    [PayrollRunIdentifierErrorCode.RUN_ID_CONTROL_CHARACTERS]:
+      "Payroll run identifier contains prohibited control or whitespace characters.",
+    [PayrollRunIdentifierErrorCode.RUN_ID_MISSING_PREFIX]:
+      "Payroll run identifier must start with the 'run_' prefix in strict mode.",
+    [PayrollRunIdentifierErrorCode.RUN_ID_EMPLOYER_SCOPE_REQUIRED]:
+      "Payroll run identifier must be employer-scoped in the form 'run_emp_<16 hex>_<64 hex>'.",
+    [PayrollRunIdentifierErrorCode.RUN_ID_EMPLOYER_MISMATCH]:
+      "Payroll run identifier is scoped to a different employer.",
+    [PayrollRunIdentifierErrorCode.RUN_ID_EMPLOYER_INVALID]:
+      "Employer identifier provided for run scope validation is invalid.",
+    [PayrollRunIdentifierErrorCode.REQUEST_ID_INVALID]:
+      "Request identifier must be 'req_' followed by 64 hexadecimal characters.",
+    [PayrollRunIdentifierErrorCode.CORRELATION_ID_INVALID]:
+      "Correlation identifier must be 'corr_' followed by 64 hex characters, an underscore, and 8 hex characters.",
+  };
 
 /**
  * Safe context metadata sanitize helper.

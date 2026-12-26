@@ -690,7 +690,11 @@ const { timing } = await timeAxiosRequest({ url: artifactUrl }, onTiming, reques
 Run IDs supplied by an external system should be canonicalized with
 `normalizeRunId(runId)` before being used as cache or recovery state keys;
 this accepts both `run_<hex>` and bare hex, trims whitespace, lowercases hex,
-and throws a value-free `ValidationError` for malformed input. See
+and throws a value-free `ValidationError` for malformed input. To isolate runs
+per employer, generate with `RunIdentifier.generate(employer)` or migrate
+existing IDs with `scopeRunIdToEmployer(runId, employer)`; scoped IDs use the
+form `run_emp_<16 hex>_<64 hex>` and strict lookups use
+`normalizeRunIdForEmployer(runId, employer)`. See
 [Payroll run identifiers](packages/core/docs/payroll-run-identifiers.md) for
 the full format, failure and compatibility behavior.
 

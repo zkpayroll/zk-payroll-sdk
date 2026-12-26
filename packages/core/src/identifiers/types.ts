@@ -33,7 +33,7 @@ export type PayrollCorrelationId = string & { readonly [PayrollCorrelationIdBran
 /**
  * The string format representation of a payroll run identifier.
  */
-export type PayrollRunIdFormat = "canonical" | "bare_hex";
+export type PayrollRunIdFormat = "canonical" | "bare_hex" | "employer_scoped";
 
 /**
  * Configuration options for payroll run identifier validation.
@@ -62,6 +62,15 @@ export interface PayrollRunIdValidationOptions {
    * Default: 128.
    */
   maxLength?: number;
+
+  /**
+   * When provided, requires the identifier to be employer-scoped
+   * (`run_emp_<16 hex>_<64 hex>`) and scoped to this employer. Unscoped run
+   * identifiers are rejected with `RUN_ID_EMPLOYER_SCOPE_REQUIRED`; run
+   * identifiers belonging to another employer are rejected with
+   * `RUN_ID_EMPLOYER_MISMATCH`.
+   */
+  employer?: string;
 }
 
 /**
